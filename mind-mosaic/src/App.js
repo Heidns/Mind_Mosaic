@@ -1,18 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInAnonymously, onAuthStateChanged, signOut } from 'firebase/auth';
+import { getFirestore, doc, setDoc, collection, onSnapshot, query } from 'firebase/firestore';
 
 // A simple SVG icon for the play button
 const PlayIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <polygon points="5 3 19 12 5 21 5 3"></polygon>
-  </svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+    </svg>
 );
 
 // A simple SVG icon for the pause button
 const PauseIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="6" y="4" width="4" height="16"></rect>
-    <rect x="14" y="4" width="4" height="16"></rect>
-  </svg>
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="6" y="4" width="4" height="16"></rect>
+        <rect x="14" y="4" width="4" height="16"></rect>
+    </svg>
 );
 
 // A simple SVG icon for the finish flag
@@ -72,186 +75,365 @@ const SettingsModal = ({ settings, setSettings, onClose }) => {
     );
 };
 
+// Authentication Screen Component
+const AuthScreen = ({ onLogin }) => {
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [isLoginMode, setIsLoginMode] = useState(true);
+    const [error, setError] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    const handleAuth = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const auth = getAuth();
+            if (isLoginMode) {
+                await signInWithEmailAndPassword(auth, email, password);
+            } else {
+                await createUserWithEmailAndPassword(auth, email, password);
+            }
+        } catch (err) {
+            setError(err.message);
+        }
+        setLoading(false);
+    };
+
+    const handleGuestLogin = async () => {
+        setLoading(true);
+        setError('');
+        try {
+            const auth = getAuth();
+            await signInAnonymously(auth);
+        } catch (err) {
+            setError(err.message);
+        }
+        setLoading(false);
+    };
+
+    return (
+        <div className="flex flex-col items-center justify-center min-h-screen bg-slate-900 p-4">
+            <div className="w-full max-w-sm bg-slate-800 rounded-2xl shadow-2xl p-6 md:p-8">
+                <h1 className="text-3xl font-bold tracking-tight text-indigo-400 mb-2 text-center">Mind Mosaic</h1>
+                <p className="text-sm text-slate-400 mb-8 text-center">Your focus and productivity partner.</p>
+                <div className="space-y-4">
+                    <input
+                        type="email"
+                        placeholder="Email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="w-full bg-slate-900 text-white border border-slate-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    />
+                    <input
+                        type="password"
+                        placeholder="Password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        className="w-full bg-slate-900 text-white border border-slate-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    />
+                </div>
+                {error && <p className="text-red-400 text-sm mt-4">{error}</p>}
+                <button
+                    onClick={handleAuth}
+                    disabled={loading}
+                    className="w-full mt-6 bg-indigo-600 text-white font-semibold rounded-lg p-3 hover:bg-indigo-700 transition-colors disabled:bg-slate-700"
+                >
+                    {loading ? 'Processing...' : isLoginMode ? 'Login' : 'Sign Up'}
+                </button>
+                <button
+                    onClick={handleGuestLogin}
+                    disabled={loading}
+                    className="w-full mt-3 bg-slate-700 text-slate-300 font-semibold rounded-lg p-3 hover:bg-slate-600 transition-colors disabled:bg-slate-700"
+                >
+                    Continue as Guest
+                </button>
+                <p className="text-center text-sm text-slate-400 mt-4">
+                    {isLoginMode ? "Don't have an account?" : "Already have an account?"}{' '}
+                    <button onClick={() => setIsLoginMode(!isLoginMode)} className="text-indigo-400 font-medium hover:underline">
+                        {isLoginMode ? 'Sign Up' : 'Login'}
+                    </button>
+                </p>
+            </div>
+        </div>
+    );
+};
 
 // Main App Component
 export default function App() {
-  const [time, setTime] = useState(0);
-  const [isActive, setIsActive] = useState(false);
-  const [sessions, setSessions] = useState([]);
-  const [mode, setMode] = useState('tracker'); 
-  const [pomodoroStatus, setPomodoroStatus] = useState('work'); 
-  const [pomodorosCompleted, setPomodorosCompleted] = useState(0);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [pomodoroSettings, setPomodoroSettings] = useState({ work: 25, shortBreak: 5, longBreak: 15 });
-  
-  const intervalRef = useRef(null);
-  const audioRef = useRef(null);
-  
-  // Derived constants from settings (in seconds)
-  const WORK_DURATION = pomodoroSettings.work * 60;
-  const SHORT_BREAK_DURATION = pomodoroSettings.shortBreak * 60;
-  const LONG_BREAK_DURATION = pomodoroSettings.longBreak * 60;
+    const [time, setTime] = useState(0);
+    const [isActive, setIsActive] = useState(false);
+    const [sessions, setSessions] = useState([]);
+    const [mode, setMode] = useState('tracker');
+    const [pomodoroStatus, setPomodoroStatus] = useState('work');
+    const [pomodorosCompleted, setPomodorosCompleted] = useState(0);
+    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+    const [pomodoroSettings, setPomodoroSettings] = useState({ work: 25, shortBreak: 5, longBreak: 15 });
+    const [user, setUser] = useState(null);
+    const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (isActive) {
-      intervalRef.current = setInterval(() => {
-        if (mode === 'tracker') {
-          setTime(prevTime => prevTime + 1);
-        } else { // Pomodoro mode
-          setTime(prevTime => {
-            if (prevTime > 0) return prevTime - 1;
-            clearInterval(intervalRef.current);
-            handleCycleEnd();
-            return 0;
-          });
+    const intervalRef = useRef(null);
+    const audioRef = useRef(null);
+
+    // Initialise Firebase and connect to Firestore with your specific config
+    const firebaseConfig = {
+      apiKey: "AIzaSyB9cGF0cjM2D23EbI0CLqHMvXeNvUyx0iI",
+      authDomain: "mindmosaic-dv.firebaseapp.com",
+      projectId: "mindmosaic-dv",
+      storageBucket: "mindmosaic-dv.firebasestorage.app",
+      messagingSenderId: "499267088506",
+      appId: "1:499267088506:web:e8e8b2a99093beccd10bc3",
+      measurementId: "G-HFKH1WFCBK"
+    };
+
+    const appId = "mindmosaic-dv"; // Use your projectId for the app ID
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+
+    const saveSessionToFirestore = async (newSession) => {
+        if (!user || user.isAnonymous) return;
+        try {
+            const docRef = doc(db, `/artifacts/${appId}/users/${user.uid}/sessions`, newSession.id.toString());
+            await setDoc(docRef, newSession);
+        } catch (e) {
+            console.error("Error adding document: ", e);
         }
-      }, 1000);
-    } else {
-      clearInterval(intervalRef.current);
-    }
-    return () => clearInterval(intervalRef.current);
-  }, [isActive, mode, pomodoroSettings]);
+    };
 
-  useEffect(() => {
+    const fetchSessionsFromFirestore = async () => {
+        if (!user || user.isAnonymous) {
+            setSessions([]);
+            return;
+        }
+
+        try {
+            const q = query(collection(db, `/artifacts/${appId}/users/${user.uid}/sessions`));
+            const unsubscribe = onSnapshot(q, (querySnapshot) => {
+                const fetchedSessions = [];
+                querySnapshot.forEach((doc) => {
+                    fetchedSessions.push(doc.data());
+                });
+                // Sort sessions by date descending
+                setSessions(fetchedSessions.sort((a, b) => b.id - a.id));
+            });
+            return () => unsubscribe();
+        } catch (e) {
+            console.error("Error fetching documents: ", e);
+            setSessions([]);
+        }
+    };
+
+    // Firebase Auth State Listener
+    useEffect(() => {
+        if (!auth) {
+            setLoading(false);
+            return;
+        }
+
+        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            if (currentUser) {
+                setUser(currentUser);
+            } else {
+                setUser(null);
+            }
+            setLoading(false);
+        });
+        return () => unsubscribe();
+    }, [auth]);
+
+    // Fetch sessions when user changes
+    useEffect(() => {
+        if (user && db) {
+            fetchSessionsFromFirestore();
+        }
+    }, [user, db]);
+
+    // Timer logic
+    useEffect(() => {
+        if (isActive) {
+            intervalRef.current = setInterval(() => {
+                if (mode === 'tracker') {
+                    setTime(prevTime => prevTime + 1);
+                } else { // Pomodoro mode
+                    setTime(prevTime => {
+                        if (prevTime > 0) return prevTime - 1;
+                        clearInterval(intervalRef.current);
+                        handleCycleEnd();
+                        return 0;
+                    });
+                }
+            }, 1000);
+        } else {
+            clearInterval(intervalRef.current);
+        }
+        return () => clearInterval(intervalRef.current);
+    }, [isActive, mode, pomodoroSettings]);
+
     // When settings change, update the current timer if it's not running
-    if (!isActive && mode === 'pomodoro') {
-      if (pomodoroStatus === 'work') setTime(WORK_DURATION);
-      else if (pomodoroStatus === 'shortBreak') setTime(SHORT_BREAK_DURATION);
-      else if (pomodoroStatus === 'longBreak') setTime(LONG_BREAK_DURATION);
-    }
-  }, [pomodoroSettings]);
+    useEffect(() => {
+        if (!isActive && mode === 'pomodoro') {
+            if (pomodoroStatus === 'work') setTime(pomodoroSettings.work * 60);
+            else if (pomodoroStatus === 'shortBreak') setTime(pomodoroSettings.shortBreak * 60);
+            else if (pomodoroStatus === 'longBreak') setTime(pomodoroSettings.longBreak * 60);
+        }
+    }, [pomodoroSettings]);
 
-  const handleCycleEnd = () => {
-    if (audioRef.current) audioRef.current.play();
+    const handleCycleEnd = () => {
+        if (audioRef.current) audioRef.current.play();
 
-    if (pomodoroStatus === 'work') {
-      setSessions(prev => [{ id: new Date().getTime(), duration: WORK_DURATION, date: new Date().toISOString(), type: 'Pomodoro' }, ...prev]);
-      const newCompleted = pomodorosCompleted + 1;
-      setPomodorosCompleted(newCompleted);
-      if (newCompleted % 4 === 0) {
-        setPomodoroStatus('longBreak');
-        setTime(LONG_BREAK_DURATION);
-      } else {
-        setPomodoroStatus('shortBreak');
-        setTime(SHORT_BREAK_DURATION);
-      }
-    } else { 
-      setPomodoroStatus('work');
-      setTime(WORK_DURATION);
-    }
-    setIsActive(true); // Automatically start the next cycle
-  };
+        if (pomodoroStatus === 'work') {
+            const session = { id: new Date().getTime(), duration: pomodoroSettings.work * 60, date: new Date().toISOString(), type: 'Pomodoro' };
+            setSessions(prev => [session, ...prev]);
+            saveSessionToFirestore(session);
 
-  const handleStartStop = () => setIsActive(!isActive);
-  
-  const handleModeChange = (newMode) => {
-    setIsActive(false);
-    setMode(newMode);
-    if (newMode === 'tracker') {
-      setTime(0);
-    } else {
-      setPomodoroStatus('work');
-      setTime(WORK_DURATION);
-      setPomodorosCompleted(0);
-    }
-  };
-  
-  const toggleSettings = () => {
-      if (isActive) setIsActive(false);
-      setIsSettingsOpen(!isSettingsOpen);
-  };
+            const newCompleted = pomodorosCompleted + 1;
+            setPomodorosCompleted(newCompleted);
+            if (newCompleted % 4 === 0) {
+                setPomodoroStatus('longBreak');
+                setTime(pomodoroSettings.longBreak * 60);
+            } else {
+                setPomodoroStatus('shortBreak');
+                setTime(pomodoroSettings.shortBreak * 60);
+            }
+        } else {
+            setPomodoroStatus('work');
+            setTime(pomodoroSettings.work * 60);
+        }
+        setIsActive(true); // Automatically start the next cycle
+    };
 
-  const handleSaveSession = () => { 
-    if (time > 0) {
-      setSessions(prev => [{ id: new Date().getTime(), duration: time, date: new Date().toISOString(), type: 'Tracker' }, ...prev]);
-    }
-    setIsActive(false);
-    setTime(0);
-  };
+    const handleStartStop = () => setIsActive(!isActive);
 
-  const formatTime = (totalSeconds) => {
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    return [hours, minutes, seconds].map(val => val.toString().padStart(2, '0')).join(':');
-  };
-  
-  const pomodoroPhaseText = {
-      work: "Time to Focus",
-      shortBreak: "Take a Short Break",
-      longBreak: "Take a Long Break"
-  }[pomodoroStatus];
+    const handleModeChange = (newMode) => {
+        setIsActive(false);
+        setMode(newMode);
+        if (newMode === 'tracker') {
+            setTime(0);
+        } else {
+            setPomodoroStatus('work');
+            setTime(pomodoroSettings.work * 60);
+            setPomodorosCompleted(0);
+        }
+    };
 
-  // Determine background color based on pomodoro state
-  const isBreak = mode === 'pomodoro' && (pomodoroStatus === 'shortBreak' || pomodoroStatus === 'longBreak');
-  const backgroundClass = isBreak ? 'bg-sky-900' : 'bg-slate-900';
+    const toggleSettings = () => {
+        if (isActive) setIsActive(false);
+        setIsSettingsOpen(!isSettingsOpen);
+    };
 
+    const handleSaveSession = () => {
+        if (time > 0) {
+            const session = { id: new Date().getTime(), duration: time, date: new Date().toISOString(), type: 'Tracker' };
+            setSessions(prev => [session, ...prev]);
+            saveSessionToFirestore(session);
+        }
+        setIsActive(false);
+        setTime(0);
+    };
 
-  return (
-    <div className={`min-h-screen ${backgroundClass} text-white flex flex-col items-center justify-center font-sans p-4 relative overflow-hidden transition-colors duration-1000 ease-in-out`}>
-      <div className="absolute inset-0 z-0 opacity-5" style={{
-        backgroundImage: 'linear-gradient(45deg, #4f46e5 25%, transparent 25%), linear-gradient(-45deg, #4f46e5 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #4f46e5 75%), linear-gradient(-45deg, transparent 75%, #4f46e5 75%)',
-        backgroundSize: '20px 20px', backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
-      }}></div>
-      
-      {isSettingsOpen && <SettingsModal settings={pomodoroSettings} setSettings={setPomodoroSettings} onClose={() => setIsSettingsOpen(false)} />}
-      
-      <div className="w-full max-w-md mx-auto bg-slate-800/50 backdrop-blur-sm rounded-2xl shadow-2xl p-6 md:p-8 z-10 text-center border border-slate-700">
-        <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-indigo-400 mb-2">Mind Mosaic</h1>
-        
-        <div className="flex items-center justify-center mb-6">
-            <div className="bg-slate-700/50 p-1 rounded-lg flex justify-center space-x-1 w-full max-w-xs">
-                <button onClick={() => handleModeChange('tracker')} className={`px-4 py-2 rounded-md text-sm font-medium transition-colors w-1/2 ${mode === 'tracker' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-600/50'}`}>Tracker</button>
-                <button onClick={() => handleModeChange('pomodoro')} className={`px-4 py-2 rounded-md text-sm font-medium transition-colors w-1/2 ${mode === 'pomodoro' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-600/50'}`}>Pomodoro</button>
+    const handleLogout = async () => {
+        if (auth) {
+            await signOut(auth);
+        }
+    };
+
+    const formatTime = (totalSeconds) => {
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        return [hours, minutes, seconds].map(val => val.toString().padStart(2, '0')).join(':');
+    };
+
+    const pomodoroPhaseText = {
+        work: "Time to Focus",
+        shortBreak: "Take a Short Break",
+        longBreak: "Take a Long Break"
+    }[pomodoroStatus];
+
+    const isBreak = mode === 'pomodoro' && (pomodoroStatus === 'shortBreak' || pomodoroStatus === 'longBreak');
+    const backgroundClass = isBreak ? 'bg-sky-900' : 'bg-slate-900';
+
+    if (loading) {
+        return (
+            <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">
+                <div className="animate-spin rounded-full h-32 w-32 border-t-2 border-b-2 border-indigo-500"></div>
             </div>
-            {mode === 'pomodoro' && (
-                <button onClick={toggleSettings} className="ml-3 text-slate-400 hover:text-indigo-400 transition-colors" aria-label="Open settings">
-                    <SettingsIcon />
+        );
+    }
+
+    if (!user) {
+        return <AuthScreen />;
+    }
+
+    return (
+        <div className={`min-h-screen ${backgroundClass} text-white flex flex-col items-center justify-center font-sans p-4 relative overflow-hidden transition-colors duration-1000 ease-in-out`}>
+            <div className="absolute inset-0 z-0 opacity-5" style={{
+                backgroundImage: 'linear-gradient(45deg, #4f46e5 25%, transparent 25%), linear-gradient(-45deg, #4f46e5 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #4f46e5 75%), linear-gradient(-45deg, transparent 75%, #4f46e5 75%)',
+                backgroundSize: '20px 20px', backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
+            }}></div>
+            <div className="w-full flex justify-end p-4 absolute top-0 right-0 z-10">
+                <button onClick={handleLogout} className="px-4 py-2 rounded-lg text-slate-300 hover:bg-slate-700 transition-colors text-sm font-semibold">
+                    Logout
                 </button>
+            </div>
+            {isSettingsOpen && <SettingsModal settings={pomodoroSettings} setSettings={setPomodoroSettings} onClose={() => setIsSettingsOpen(false)} />}
+            <div className="w-full max-w-md mx-auto bg-slate-800/50 backdrop-blur-sm rounded-2xl shadow-2xl p-6 md:p-8 z-10 text-center border border-slate-700">
+                <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-indigo-400 mb-2">Mind Mosaic</h1>
+                <p className="text-sm text-slate-400">User ID: {user.uid}</p>
+                <div className="flex items-center justify-center mb-6 mt-4">
+                    <div className="bg-slate-700/50 p-1 rounded-lg flex justify-center space-x-1 w-full max-w-xs">
+                        <button onClick={() => handleModeChange('tracker')} className={`px-4 py-2 rounded-md text-sm font-medium transition-colors w-1/2 ${mode === 'tracker' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-600/50'}`}>Tracker</button>
+                        <button onClick={() => handleModeChange('pomodoro')} className={`px-4 py-2 rounded-md text-sm font-medium transition-colors w-1/2 ${mode === 'pomodoro' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-600/50'}`}>Pomodoro</button>
+                    </div>
+                    {mode === 'pomodoro' && (
+                        <button onClick={toggleSettings} className="ml-3 text-slate-400 hover:text-indigo-400 transition-colors" aria-label="Open settings">
+                            <SettingsIcon />
+                        </button>
+                    )}
+                </div>
+
+                {mode === 'pomodoro' && <p className="text-indigo-300 mb-4 font-semibold">{pomodoroPhaseText}</p>}
+
+                <div className="bg-slate-900 rounded-lg p-6 mb-8 text-6xl md:text-7xl font-mono tracking-wider tabular-nums shadow-inner border border-slate-700">
+                    {formatTime(time)}
+                </div>
+
+                <div className="flex items-center justify-center space-x-4">
+                    <button onClick={handleStartStop} className={`w-20 h-20 rounded-full flex items-center justify-center text-white transition-all duration-300 ease-in-out shadow-lg focus:outline-none focus:ring-4 focus:ring-opacity-50 ${isActive ? 'bg-yellow-500 hover:bg-yellow-600 focus:ring-yellow-400' : 'bg-green-500 hover:bg-green-600 focus:ring-green-400'}`}>
+                        {isActive ? <PauseIcon /> : <PlayIcon />}
+                    </button>
+                    {mode === 'tracker' && (
+                        <button onClick={handleSaveSession} className="px-6 h-20 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center gap-2 font-semibold" disabled={time === 0 && !isActive}>
+                            <FlagIcon /> Finish & Save
+                        </button>
+                    )}
+                </div>
+                {mode === 'pomodoro' && <div className="mt-4 text-slate-400">Completed Pomodoros: <span className="font-bold text-indigo-300">{pomodorosCompleted}</span></div>}
+            </div>
+
+            {sessions.length > 0 && (
+                <div className="w-full max-w-md mx-auto bg-slate-800/50 backdrop-blur-sm rounded-2xl shadow-2xl p-8 z-10 mt-8 border border-slate-700">
+                    <h2 className="text-2xl font-bold text-indigo-400 mb-4 text-center">Session History</h2>
+                    <ul className="space-y-3 text-left max-h-60 overflow-y-auto pr-2">
+                        {sessions.map(session => (
+                            <li key={session.id} className="bg-slate-900 p-3 rounded-lg flex justify-between items-center border border-slate-700 hover:border-indigo-500 transition-colors">
+                                <div>
+                                    <div className="text-slate-400 text-sm">{new Date(session.date).toLocaleDateString()}</div>
+                                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${session.type === 'Pomodoro' ? 'bg-green-900 text-green-300' : 'bg-sky-900 text-sky-300'}`}>{session.type}</span>
+                                </div>
+                                <span className="font-mono text-lg text-indigo-300 bg-slate-700 px-3 py-1 rounded">
+                                    {formatTime(session.duration)}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
-        </div>
 
-        {mode === 'pomodoro' && <p className="text-indigo-300 mb-4 font-semibold">{pomodoroPhaseText}</p>}
-        
-        <div className="bg-slate-900 rounded-lg p-6 mb-8 text-6xl md:text-7xl font-mono tracking-wider tabular-nums shadow-inner border border-slate-700">
-          {formatTime(time)}
+            <footer className="absolute bottom-4 text-slate-500 text-sm z-10">Hello Hello</footer>
+            <audio ref={audioRef} src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" preload="auto"></audio>
         </div>
-        
-        <div className="flex items-center justify-center space-x-4">
-          <button onClick={handleStartStop} className={`w-20 h-20 rounded-full flex items-center justify-center text-white transition-all duration-300 ease-in-out shadow-lg focus:outline-none focus:ring-4 focus:ring-opacity-50 ${isActive ? 'bg-yellow-500 hover:bg-yellow-600 focus:ring-yellow-400' : 'bg-green-500 hover:bg-green-600 focus:ring-green-400'}`}>
-            {isActive ? <PauseIcon /> : <PlayIcon />}
-          </button>
-          {mode === 'tracker' && (
-            <button onClick={handleSaveSession} className="px-6 h-20 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center gap-2 font-semibold" disabled={time === 0 && !isActive}>
-              <FlagIcon /> Finish & Save
-            </button>
-          )}
-        </div>
-        {mode === 'pomodoro' && <div className="mt-4 text-slate-400">Completed Pomodoros: <span className="font-bold text-indigo-300">{pomodorosCompleted}</span></div>}
-      </div>
-      
-      {sessions.length > 0 && (
-        <div className="w-full max-w-md mx-auto bg-slate-800/50 backdrop-blur-sm rounded-2xl shadow-2xl p-8 z-10 mt-8 border border-slate-700">
-            <h2 className="text-2xl font-bold text-indigo-400 mb-4 text-center">Session History</h2>
-            <ul className="space-y-3 text-left max-h-60 overflow-y-auto pr-2">
-                {sessions.map(session => (
-                    <li key={session.id} className="bg-slate-900 p-3 rounded-lg flex justify-between items-center border border-slate-700 hover:border-indigo-500 transition-colors">
-                        <div>
-                            <div className="text-slate-400 text-sm">{new Date(session.date).toLocaleDateString()}</div>
-                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${session.type === 'Pomodoro' ? 'bg-green-900 text-green-300' : 'bg-sky-900 text-sky-300'}`}>{session.type}</span>
-                        </div>
-                        <span className="font-mono text-lg text-indigo-300 bg-slate-700 px-3 py-1 rounded">
-                            {formatTime(session.duration)}
-                        </span>
-                    </li>
-                ))}
-            </ul>
-        </div>
-      )}
-
-       <footer className="absolute bottom-4 text-slate-500 text-sm z-10">Hello Hello</footer>
-       <audio ref={audioRef} src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" preload="auto"></audio>
-    </div>
-  );
+    );
 }
-
