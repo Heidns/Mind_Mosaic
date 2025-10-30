@@ -1,6 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInAnonymously, onAuthStateChanged, signOut } from 'firebase/auth';
+import { 
+    getAuth, 
+    signInWithEmailAndPassword, 
+    createUserWithEmailAndPassword, 
+    signInAnonymously, 
+    onAuthStateChanged, 
+    signOut,
+    sendPasswordResetEmail // Import for password reset
+} from 'firebase/auth';
 import { getFirestore, doc, setDoc, collection, onSnapshot, query, updateDoc } from 'firebase/firestore';
 
 // A simple SVG icon for the play button
@@ -38,6 +46,10 @@ const SettingsIcon = () => (
 const EditIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>);
 const SaveIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>);
 const CancelIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>);
+
+// Icons for focus level
+const HighFocusIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.5 2.085c.347-.053.7-.085 1.06-.085 4.142 0 7.5 3.358 7.5 7.5 0 .36-.032.713-.085 1.06M14.5 21.915c-.347.053-.7.085-1.06.085-4.142 0-7.5-3.358-7.5-7.5 0-.36.032-.713.085-1.06m5.55-3.355a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M2 12h5m10 0h5"/></svg>);
+const LowFocusIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 10a4 4 0 0 0-4-4h-1.26A8 8 0 1 0 4 16.25"/><path d="M8 18h9a4 4 0 0 0 0-8h-1"/></svg>);
 
 
 // Settings Modal Component
@@ -81,17 +93,45 @@ const SettingsModal = ({ settings, setSettings, onClose }) => {
     );
 };
 
+// --- NEW --- Focus Rating Modal Component
+const FocusRatingModal = ({ onRate }) => {
+    return (
+        <div className="fixed inset-0 bg-black/60 z-30 flex items-center justify-center p-4">
+            <div className="bg-slate-800 w-full max-w-sm rounded-2xl shadow-lg p-6 border border-slate-700 text-center">
+                <h2 className="text-xl font-bold text-white mb-4">Rate Your Session</h2>
+                <p className="text-slate-300 mb-6">How was the focus quality of the session you just completed?</p>
+                <div className="flex justify-center gap-4">
+                    <button
+                        onClick={() => onRate('high')}
+                        className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg transition-colors bg-emerald-600 text-white hover:bg-emerald-700"
+                    >
+                        <HighFocusIcon /> High Focus
+                    </button>
+                    <button
+                        onClick={() => onRate('low')}
+                        className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg transition-colors bg-amber-600 text-white hover:bg-amber-700"
+                    >
+                        <LowFocusIcon /> Low Focus
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+
 // Authentication Screen Component
 const AuthScreen = ({ onLogin }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [isLoginMode, setIsLoginMode] = useState(true);
-    const [error, setError] = useState('');
+    const [message, setMessage] = useState(''); // Handles both errors and success messages
     const [loading, setLoading] = useState(false);
+    const [resetLoading, setResetLoading] = useState(false); // Separate loading for reset
 
     const handleAuth = async () => {
         setLoading(true);
-        setError('');
+        setMessage('');
         try {
             const auth = getAuth();
             if (isLoginMode) {
@@ -100,21 +140,39 @@ const AuthScreen = ({ onLogin }) => {
                 await createUserWithEmailAndPassword(auth, email, password);
             }
         } catch (err) {
-            setError(err.message);
+            setMessage(err.message);
         }
         setLoading(false);
     };
 
     const handleGuestLogin = async () => {
         setLoading(true);
-        setError('');
+        setMessage('');
         try {
             const auth = getAuth();
             await signInAnonymously(auth);
         } catch (err) {
-            setError(err.message);
+            setMessage(err.message);
         }
         setLoading(false);
+    };
+
+    // Password Reset Handler
+    const handlePasswordReset = async () => {
+        if (!email) {
+            setMessage('Please enter your email to reset your password.');
+            return;
+        }
+        setResetLoading(true);
+        setMessage('');
+        try {
+            const auth = getAuth();
+            await sendPasswordResetEmail(auth, email);
+            setMessage('Password reset email sent! Check your inbox.');
+        } catch (err) {
+            setMessage(err.message);
+        }
+        setResetLoading(false);
     };
 
     return (
@@ -130,15 +188,31 @@ const AuthScreen = ({ onLogin }) => {
                         onChange={(e) => setEmail(e.target.value)}
                         className="w-full bg-slate-900 text-white border border-slate-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                     />
-                    <input
-                        type="password"
-                        placeholder="Password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="w-full bg-slate-900 text-white border border-slate-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                    />
+                    {isLoginMode && (
+                        <input
+                            type="password"
+                            placeholder="Password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            className="w-full bg-slate-900 text-white border border-slate-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                        />
+                    )}
+                    {!isLoginMode && (
+                        <input
+                            type="password"
+                            placeholder="Create Password"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            className="w-full bg-slate-900 text-white border border-slate-600 rounded-lg p-3 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                        />
+                    )}
                 </div>
-                {error && <p className="text-red-400 text-sm mt-4">{error}</p>}
+                {/* Updated message display to handle success (green) and error (red) */}
+                {message && (
+                    <p className={`text-sm text-center mt-4 ${message.startsWith('Password reset') ? 'text-green-400' : 'text-red-400'}`}>
+                        {message}
+                    </p>
+                )}
                 <button
                     onClick={handleAuth}
                     disabled={loading}
@@ -146,6 +220,17 @@ const AuthScreen = ({ onLogin }) => {
                 >
                     {loading ? 'Processing...' : isLoginMode ? 'Login' : 'Sign Up'}
                 </button>
+                
+                {isLoginMode && (
+                    <button
+                        onClick={handlePasswordReset}
+                        disabled={resetLoading}
+                        className="w-full mt-3 bg-transparent text-indigo-400 text-sm font-medium hover:underline focus:outline-none disabled:opacity-50"
+                    >
+                        {resetLoading ? 'Sending...' : 'Forgot Password?'}
+                    </button>
+                )}
+
                 <button
                     onClick={handleGuestLogin}
                     disabled={loading}
@@ -177,22 +262,26 @@ export default function App() {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     
-    // State for session name and subject tag (from teammate's code)
     const [sessionName, setSessionName] = useState('');
     const [subjectTag, setSubjectTag] = useState('');
 
-    // State for inline editing of sessions (from teammate's code)
+    // --- NEW --- State to hold session data before rating
+    const [sessionToRate, setSessionToRate] = useState(null);
+
+    // State for inline editing of sessions
     const [editingSessionId, setEditingSessionId] = useState(null);
     const [editingName, setEditingName] = useState('');
     const [editingSubject, setEditingSubject] = useState('');
+    const [editingFocusLevel, setEditingFocusLevel] = useState('high');
+
 
     // Refs for accurate timer logic
     const intervalRef = useRef(null);
     const audioRef = useRef(null);
-    const startTimeRef = useRef(0); // When the timer (re)started
-    const pausedTimeRef = useRef(0); // For tracker mode: total time already elapsed when paused
-    const remainingTimeRef = useRef(0); // For pomodoro: time remaining when paused
-    const currentPhaseDurationRef = useRef(0); // Total duration of the current pomodoro phase
+    const startTimeRef = useRef(0); 
+    const pausedTimeRef = useRef(0); 
+    const remainingTimeRef = useRef(0); 
+    const currentPhaseDurationRef = useRef(0); 
 
     // Initialise Firebase and connect to Firestore with your specific config
     const firebaseConfig = {
@@ -207,6 +296,7 @@ export default function App() {
 
     const appId = "mindmosaic-dv"; // Use your projectId for the app ID
 
+    // Initialize Firebase only once
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     const auth = getAuth(app);
@@ -299,6 +389,8 @@ export default function App() {
                     setTime(remaining);
 
                     if (remaining <= 0) {
+                        // Clear interval *before* handling cycle end to prevent multiple fires
+                        clearInterval(intervalRef.current);
                         handleCycleEnd();
                     }
                 }
@@ -317,7 +409,7 @@ export default function App() {
             remainingTimeRef.current = newDuration;
             currentPhaseDurationRef.current = newDuration;
         }
-    }, [pomodoroSettings]);
+    }, [pomodoroSettings, pomodoroStatus, mode, isActive]); // Added dependencies for robustness
     
     // Helper function to get consistent color for subjects
     const subjectColors = [
@@ -339,13 +431,20 @@ export default function App() {
         const index = Math.abs(hash % subjectColors.length);
         return subjectColors[index];
     };
+    
+    // Helper function to get color for focus level
+    const getFocusColor = (level) => {
+        if (level === 'high') {
+            return { bg: 'bg-emerald-900', text: 'text-emerald-300', icon: <HighFocusIcon /> };
+        }
+        return { bg: 'bg-amber-900', text: 'text-amber-300', icon: <LowFocusIcon /> };
+    };
+
 
     // This function is now called by the interval when time runs out
     const handleCycleEnd = () => {
         if (audioRef.current) audioRef.current.play();
-
-        let nextStatus = 'work';
-        let nextDuration = pomodoroSettings.work * 60;
+        setIsActive(false); // Stop the timer
 
         if (pomodoroStatus === 'work') {
             const session = { 
@@ -355,16 +454,26 @@ export default function App() {
                 type: 'Pomodoro',
                 name: sessionName || `Pomodoro Session`,
                 subject: subjectTag || 'General'
+                // Focus level will be added in handleSessionRated
             };
-            setSessions(prev => [session, ...prev]);
-            saveSessionToFirestore(session);
-            
-            setSessionName('');
-            setSubjectTag('');
+            // --- NEW --- Show rating modal instead of saving immediately
+            setSessionToRate(session); 
+        } else {
+            // If finishing a break, just start the next 'work' cycle immediately
+            startNextPomodoroPhase('work');
+        }
+    };
 
+    // --- NEW --- Function to start the next pomodoro phase (called after rating or if it's a break)
+    const startNextPomodoroPhase = (nextStatus) => {
+        let nextDuration;
+        
+        if (nextStatus === 'work') {
+            nextDuration = pomodoroSettings.work * 60;
+        } else {
             const newCompleted = pomodorosCompleted + 1;
             setPomodorosCompleted(newCompleted);
-
+            
             if (newCompleted % 4 === 0) {
                 nextStatus = 'longBreak';
                 nextDuration = pomodoroSettings.longBreak * 60;
@@ -372,10 +481,6 @@ export default function App() {
                 nextStatus = 'shortBreak';
                 nextDuration = pomodoroSettings.shortBreak * 60;
             }
-        } else {
-            // If finishing a break, next status is always 'work'
-            nextStatus = 'work';
-            nextDuration = pomodoroSettings.work * 60;
         }
         
         setPomodoroStatus(nextStatus);
@@ -385,6 +490,33 @@ export default function App() {
         startTimeRef.current = Date.now(); // Auto-start the next cycle
         setIsActive(true); 
     };
+
+    // --- NEW --- Function called by the FocusRatingModal
+    const handleSessionRated = (focusLevel) => {
+        if (!sessionToRate) return;
+
+        const finalSession = { ...sessionToRate, focusLevel: focusLevel };
+        
+        // Save to state and DB
+        setSessions(prev => [finalSession, ...prev]);
+        saveSessionToFirestore(finalSession);
+        
+        // Clear inputs and hide modal
+        setSessionName('');
+        setSubjectTag('');
+        setSessionToRate(null);
+
+        if (finalSession.type === 'Pomodoro') {
+            // Now that rating is done, start the break
+            startNextPomodoroPhase('break'); // 'break' will be auto-converted to short/long
+        } else {
+            // This was a Tracker session, so just reset
+            setIsActive(false);
+            setTime(0);
+            pausedTimeRef.current = 0;
+        }
+    };
+
 
     const handleStartStop = () => {
         if (isActive) {
@@ -401,9 +533,10 @@ export default function App() {
             startTimeRef.current = Date.now();
             if (mode === 'pomodoro') {
                 // If resuming, use remaining time. If starting fresh, use full duration.
-                currentPhaseDurationRef.current = (remainingTimeRef.current > 0 && remainingTimeRef.current < getDurationForStatus(pomodoroStatus))
+                const duration = getDurationForStatus(pomodoroStatus);
+                currentPhaseDurationRef.current = (remainingTimeRef.current > 0 && remainingTimeRef.current < duration)
                     ? remainingTimeRef.current
-                    : getDurationForStatus(pomodoroStatus);
+                    : duration;
                 
                 setTime(currentPhaseDurationRef.current); // Set display time
             }
@@ -445,15 +578,13 @@ export default function App() {
                 type: 'Tracker',
                 name: sessionName || 'Untitled Session',
                 subject: subjectTag || 'General'
+                // Focus level will be added in handleSessionRated
             };
-            setSessions(prev => [session, ...prev]);
-            saveSessionToFirestore(session);
+            // --- NEW --- Show rating modal instead of saving immediately
+            setSessionToRate(session);
         }
         setIsActive(false);
-        setTime(0);
-        setSessionName('');
-        setSubjectTag('');
-        pausedTimeRef.current = 0;
+        // Don't reset time or inputs here, wait for rating
     };
 
     const handleLogout = async () => {
@@ -484,12 +615,14 @@ export default function App() {
         setEditingSessionId(session.id);
         setEditingName(session.name);
         setEditingSubject(session.subject);
+        setEditingFocusLevel(session.focusLevel || 'high'); // Set editing focus level
     };
 
     const handleCancelEdit = () => {
         setEditingSessionId(null);
         setEditingName('');
         setEditingSubject('');
+        setEditingFocusLevel('high'); // Reset editing focus level
     };
 
     const handleUpdateSession = async () => {
@@ -503,7 +636,8 @@ export default function App() {
             const docRef = doc(db, `/artifacts/${appId}/users/${user.uid}/sessions`, editingSessionId.toString());
             await updateDoc(docRef, {
                 name: editingName,
-                subject: editingSubject
+                subject: editingSubject,
+                focusLevel: editingFocusLevel // Update focus level
             });
             // Reset editing state after successful update
             handleCancelEdit();
@@ -527,6 +661,9 @@ export default function App() {
 
     return (
         <div className={`min-h-screen ${backgroundClass} text-white flex flex-col items-center justify-center font-sans p-4 relative overflow-hidden transition-colors duration-1000 ease-in-out`}>
+            {/* --- NEW --- Render Rating Modal */}
+            {sessionToRate && <FocusRatingModal onRate={handleSessionRated} />}
+
             <div className="absolute inset-0 z-0 opacity-5" style={{
                 backgroundImage: 'linear-gradient(45deg, #4f46e5 25%, transparent 25%), linear-gradient(-45deg, #4f46e5 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #4f46e5 75%), linear-gradient(-45deg, transparent 75%, #4f46e5 75%)',
                 backgroundSize: '20px 20px', backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
@@ -566,6 +703,7 @@ export default function App() {
                         onChange={(e) => setSubjectTag(e.target.value)}
                         className="w-full bg-slate-900/70 border border-slate-600 rounded-lg p-3 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                     />
+                    {/* --- REMOVED --- Focus Level Toggle removed from here */}
                 </div>
 
                 {mode === 'pomodoro' && <p className="text-indigo-300 mb-4 font-semibold">{pomodoroPhaseText}</p>}
@@ -579,7 +717,7 @@ export default function App() {
                         {isActive ? <PauseIcon /> : <PlayIcon />}
                     </button>
                     {mode === 'tracker' && (
-                        <button onClick={handleSaveSession} className="px-6 h-20 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center gap-2 font-semibold" disabled={time === 0 && !isActive}>
+                        <button onClick={handleSaveSession} className="px-6 h-20 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed flex items-center gap-2 font-semibold" disabled={(time === 0 && !isActive) || (sessionName === '' || subjectTag === '')}>
                             <FlagIcon /> Finish & Save
                         </button>
                     )}
@@ -594,13 +732,14 @@ export default function App() {
                         {sessions.map(session => {
                             const isEditing = editingSessionId === session.id;
                             const subjectColor = getSubjectColor(isEditing ? editingSubject : session.subject);
+                            // Get focus color based on editing or saved state
+                            const focusColor = getFocusColor(isEditing ? editingFocusLevel : session.focusLevel);
                             
                             return (
                                 <li key={session.id} className={`bg-slate-900 p-3 rounded-lg border transition-colors ${isEditing ? 'border-indigo-500' : 'border-slate-700'}`}>
                                     {isEditing ? (
                                         // EDIT MODE
                                         <div className="space-y-3">
-                                            {/* MODIFIED: Added placeholders */}
                                             <input
                                                 type="text"
                                                 value={editingName}
@@ -615,6 +754,21 @@ export default function App() {
                                                 placeholder="General"
                                                 className="w-full bg-slate-800 border border-slate-600 rounded-md p-2 text-white text-sm focus:ring-1 focus:ring-indigo-500 focus:outline-none"
                                             />
+                                            {/* Focus Level Toggle for Editing */}
+                                            <div className="flex gap-2">
+                                                <button
+                                                    onClick={() => setEditingFocusLevel('high')}
+                                                    className={`flex items-center gap-2 px-3 py-1 rounded-md text-xs transition-colors ${editingFocusLevel === 'high' ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
+                                                >
+                                                    <HighFocusIcon /> High
+                                                </button>
+                                                <button
+                                                    onClick={() => setEditingFocusLevel('low')}
+                                                    className={`flex items-center gap-2 px-3 py-1 rounded-md text-xs transition-colors ${editingFocusLevel === 'low' ? 'bg-amber-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
+                                                >
+                                                    <LowFocusIcon /> Low
+                                                </button>
+                                            </div>
                                             <div className="flex justify-end items-center gap-2 mt-2">
                                                 <span className="font-mono text-lg text-indigo-300 mr-auto">{formatTime(session.duration)}</span>
                                                 <button onClick={handleCancelEdit} className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-md transition-colors"><CancelIcon /></button>
@@ -624,18 +778,23 @@ export default function App() {
                                     ) : (
                                         // DISPLAY MODE
                                         <div className="flex justify-between items-center">
-                                            <div className="flex-grow pr-4">
+                                            <div className="flex-grow pr-4 overflow-hidden">
                                                 <p className="font-bold text-white truncate">{session.name}</p>
-                                                <div className="flex items-center gap-2 mt-1.5">
+                                                <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                                                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${session.type === 'Pomodoro' ? 'bg-green-900 text-green-300' : 'bg-sky-900 text-sky-300'}`}>{session.type}</span>
                                                     {session.subject && (
                                                         <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${subjectColor.bg} ${subjectColor.text}`}>
                                                             {session.subject}
                                                         </span>
                                                     )}
+                                                    {/* Display Focus Level Tag */}
+                                                    <span className={`flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${focusColor.bg} ${focusColor.text}`}>
+                                                        {focusColor.icon}
+                                                        {session.focusLevel === 'low' ? 'Low Focus' : 'High Focus'}
+                                                    </span>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-3">
+                                            <div className="flex items-center gap-3 flex-shrink-0">
                                                 <div className="flex-shrink-0 text-right">
                                                     <span className="font-mono text-lg text-indigo-300 bg-slate-700 px-3 py-1 rounded">
                                                         {formatTime(session.duration)}
@@ -655,8 +814,8 @@ export default function App() {
                 </div>
             )}
             
-            {/* Removed the "Hello Hello" footer */}
             <audio ref={audioRef} src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" preload="auto"></audio>
         </div>
     );
 }
+
