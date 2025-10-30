@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInAnonymously, onAuthStateChanged, signOut } from 'firebase/auth';
-import { getFirestore, doc, setDoc, collection, onSnapshot, query } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, collection, onSnapshot, query, updateDoc } from 'firebase/firestore';
 
 // A simple SVG icon for the play button
 const PlayIcon = () => (
@@ -33,6 +33,12 @@ const SettingsIcon = () => (
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
     </svg>
 );
+
+// Icons for editing controls
+const EditIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>);
+const SaveIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>);
+const CancelIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>);
+
 
 // Settings Modal Component
 const SettingsModal = ({ settings, setSettings, onClose }) => {
@@ -170,6 +176,16 @@ export default function App() {
     const [pomodoroSettings, setPomodoroSettings] = useState({ work: 25, shortBreak: 5, longBreak: 15 });
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    
+    // State for session name and subject tag
+    const [sessionName, setSessionName] = useState('');
+    const [subjectTag, setSubjectTag] = useState('');
+
+    // State for inline editing of sessions
+    const [editingSessionId, setEditingSessionId] = useState(null);
+    const [editingName, setEditingName] = useState('');
+    const [editingSubject, setEditingSubject] = useState('');
+
 
     const intervalRef = useRef(null);
     const audioRef = useRef(null);
@@ -279,14 +295,46 @@ export default function App() {
             else if (pomodoroStatus === 'longBreak') setTime(pomodoroSettings.longBreak * 60);
         }
     }, [pomodoroSettings]);
+    
+    // Helper function to get consistent color for subjects
+    const subjectColors = [
+        { bg: 'bg-red-900', text: 'text-red-300' },
+        { bg: 'bg-green-900', text: 'text-green-300' },
+        { bg: 'bg-blue-900', text: 'text-blue-300' },
+        { bg: 'bg-yellow-900', text: 'text-yellow-300' },
+        { bg: 'bg-purple-900', text: 'text-purple-300' },
+        { bg: 'bg-pink-900', text: 'text-pink-300' },
+        { bg: 'bg-teal-900', text: 'text-teal-300' },
+    ];
+
+    const getSubjectColor = (subject) => {
+        if (!subject) return { bg: 'bg-slate-700', text: 'text-slate-300' };
+        let hash = 0;
+        for (let i = 0; i < subject.length; i++) {
+            hash = subject.charCodeAt(i) + ((hash << 5) - hash);
+        }
+        const index = Math.abs(hash % subjectColors.length);
+        return subjectColors[index];
+    };
+
 
     const handleCycleEnd = () => {
         if (audioRef.current) audioRef.current.play();
 
         if (pomodoroStatus === 'work') {
-            const session = { id: new Date().getTime(), duration: pomodoroSettings.work * 60, date: new Date().toISOString(), type: 'Pomodoro' };
+            const session = { 
+                id: new Date().getTime(), 
+                duration: pomodoroSettings.work * 60, 
+                date: new Date().toISOString(), 
+                type: 'Pomodoro',
+                name: sessionName || `Pomodoro Session`,
+                subject: subjectTag || 'General'
+            };
             setSessions(prev => [session, ...prev]);
             saveSessionToFirestore(session);
+            
+            setSessionName('');
+            setSubjectTag('');
 
             const newCompleted = pomodorosCompleted + 1;
             setPomodorosCompleted(newCompleted);
@@ -325,12 +373,21 @@ export default function App() {
 
     const handleSaveSession = () => {
         if (time > 0) {
-            const session = { id: new Date().getTime(), duration: time, date: new Date().toISOString(), type: 'Tracker' };
+            const session = { 
+                id: new Date().getTime(), 
+                duration: time, 
+                date: new Date().toISOString(), 
+                type: 'Tracker',
+                name: sessionName || 'Untitled Session',
+                subject: subjectTag || 'General'
+            };
             setSessions(prev => [session, ...prev]);
             saveSessionToFirestore(session);
         }
         setIsActive(false);
         setTime(0);
+        setSessionName('');
+        setSubjectTag('');
     };
 
     const handleLogout = async () => {
@@ -354,6 +411,40 @@ export default function App() {
 
     const isBreak = mode === 'pomodoro' && (pomodoroStatus === 'shortBreak' || pomodoroStatus === 'longBreak');
     const backgroundClass = isBreak ? 'bg-sky-900' : 'bg-slate-900';
+
+    // Handlers for editing a session
+    const handleEditClick = (session) => {
+        setEditingSessionId(session.id);
+        setEditingName(session.name);
+        setEditingSubject(session.subject);
+    };
+
+    const handleCancelEdit = () => {
+        setEditingSessionId(null);
+        setEditingName('');
+        setEditingSubject('');
+    };
+
+    const handleUpdateSession = async () => {
+        if (!editingSessionId) return;
+        if (!user || user.isAnonymous) {
+            console.log("Cannot update session for guest user.");
+            return;
+        }
+
+        try {
+            const docRef = doc(db, `/artifacts/${appId}/users/${user.uid}/sessions`, editingSessionId.toString());
+            await updateDoc(docRef, {
+                name: editingName,
+                subject: editingSubject
+            });
+            // Reset editing state after successful update
+            handleCancelEdit();
+        } catch (e) {
+            console.error("Error updating document: ", e);
+        }
+    };
+
 
     if (loading) {
         return (
@@ -381,7 +472,6 @@ export default function App() {
             {isSettingsOpen && <SettingsModal settings={pomodoroSettings} setSettings={setPomodoroSettings} onClose={() => setIsSettingsOpen(false)} />}
             <div className="w-full max-w-md mx-auto bg-slate-800/50 backdrop-blur-sm rounded-2xl shadow-2xl p-6 md:p-8 z-10 text-center border border-slate-700">
                 <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-indigo-400 mb-2">Mind Mosaic</h1>
-                <p className="text-sm text-slate-400">User ID: {user.uid}</p>
                 <div className="flex items-center justify-center mb-6 mt-4">
                     <div className="bg-slate-700/50 p-1 rounded-lg flex justify-center space-x-1 w-full max-w-xs">
                         <button onClick={() => handleModeChange('tracker')} className={`px-4 py-2 rounded-md text-sm font-medium transition-colors w-1/2 ${mode === 'tracker' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-600/50'}`}>Tracker</button>
@@ -392,6 +482,23 @@ export default function App() {
                             <SettingsIcon />
                         </button>
                     )}
+                </div>
+
+                <div className="space-y-4 mb-6">
+                    <input
+                        type="text"
+                        placeholder="Session Name (e.g., Chapter 5 Reading)"
+                        value={sessionName}
+                        onChange={(e) => setSessionName(e.target.value)}
+                        className="w-full bg-slate-900/70 border border-slate-600 rounded-lg p-3 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    />
+                    <input
+                        type="text"
+                        placeholder="Subject (e.g., Physics, History)"
+                        value={subjectTag}
+                        onChange={(e) => setSubjectTag(e.target.value)}
+                        className="w-full bg-slate-900/70 border border-slate-600 rounded-lg p-3 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    />
                 </div>
 
                 {mode === 'pomodoro' && <p className="text-indigo-300 mb-4 font-semibold">{pomodoroPhaseText}</p>}
@@ -414,20 +521,69 @@ export default function App() {
             </div>
 
             {sessions.length > 0 && (
-                <div className="w-full max-w-md mx-auto bg-slate-800/50 backdrop-blur-sm rounded-2xl shadow-2xl p-8 z-10 mt-8 border border-slate-700">
+                <div className="w-full max-w-md mx-auto bg-slate-800/50 backdrop-blur-sm rounded-2xl shadow-2xl p-6 md:p-8 z-10 mt-8 border border-slate-700">
                     <h2 className="text-2xl font-bold text-indigo-400 mb-4 text-center">Session History</h2>
-                    <ul className="space-y-3 text-left max-h-60 overflow-y-auto pr-2">
-                        {sessions.map(session => (
-                            <li key={session.id} className="bg-slate-900 p-3 rounded-lg flex justify-between items-center border border-slate-700 hover:border-indigo-500 transition-colors">
-                                <div>
-                                    <div className="text-slate-400 text-sm">{new Date(session.date).toLocaleDateString()}</div>
-                                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${session.type === 'Pomodoro' ? 'bg-green-900 text-green-300' : 'bg-sky-900 text-sky-300'}`}>{session.type}</span>
-                                </div>
-                                <span className="font-mono text-lg text-indigo-300 bg-slate-700 px-3 py-1 rounded">
-                                    {formatTime(session.duration)}
-                                </span>
-                            </li>
-                        ))}
+                    <ul className="space-y-3 text-left max-h-72 overflow-y-auto pr-2">
+                        {sessions.map(session => {
+                            const isEditing = editingSessionId === session.id;
+                            const subjectColor = getSubjectColor(isEditing ? editingSubject : session.subject);
+                            
+                            return (
+                                <li key={session.id} className={`bg-slate-900 p-3 rounded-lg border transition-colors ${isEditing ? 'border-indigo-500' : 'border-slate-700'}`}>
+                                    {isEditing ? (
+                                        // EDIT MODE
+                                        <div className="space-y-3">
+                                            {/* MODIFIED: Added placeholders */}
+                                            <input
+                                                type="text"
+                                                value={editingName}
+                                                onChange={(e) => setEditingName(e.target.value)}
+                                                placeholder="Untitled Session"
+                                                className="w-full bg-slate-800 border border-slate-600 rounded-md p-2 text-white font-bold focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                                            />
+                                            <input
+                                                type="text"
+                                                value={editingSubject}
+                                                onChange={(e) => setEditingSubject(e.target.value)}
+                                                placeholder="General"
+                                                className="w-full bg-slate-800 border border-slate-600 rounded-md p-2 text-white text-sm focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                                            />
+                                            <div className="flex justify-end items-center gap-2 mt-2">
+                                                <span className="font-mono text-lg text-indigo-300 mr-auto">{formatTime(session.duration)}</span>
+                                                <button onClick={handleCancelEdit} className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-md transition-colors"><CancelIcon /></button>
+                                                <button onClick={handleUpdateSession} className="p-2 text-green-400 hover:text-white hover:bg-green-600 rounded-md transition-colors"><SaveIcon /></button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        // DISPLAY MODE
+                                        <div className="flex justify-between items-center">
+                                            <div className="flex-grow pr-4">
+                                                <p className="font-bold text-white truncate">{session.name}</p>
+                                                <div className="flex items-center gap-2 mt-1.5">
+                                                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${session.type === 'Pomodoro' ? 'bg-green-900 text-green-300' : 'bg-sky-900 text-sky-300'}`}>{session.type}</span>
+                                                    {session.subject && (
+                                                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${subjectColor.bg} ${subjectColor.text}`}>
+                                                            {session.subject}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-3">
+                                                <div className="flex-shrink-0 text-right">
+                                                    <span className="font-mono text-lg text-indigo-300 bg-slate-700 px-3 py-1 rounded">
+                                                        {formatTime(session.duration)}
+                                                    </span>
+                                                    <div className="text-slate-400 text-xs mt-1">{new Date(session.date).toLocaleDateString()}</div>
+                                                </div>
+                                                <button onClick={() => handleEditClick(session)} className="p-2 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded-md transition-colors">
+                                                    <EditIcon />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </li>
+                            );
+                        })}
                     </ul>
                 </div>
             )}
