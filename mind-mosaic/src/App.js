@@ -166,29 +166,33 @@ const AuthScreen = ({ onLogin }) => {
 
 // Main App Component
 export default function App() {
-    const [time, setTime] = useState(0);
+    const [time, setTime] = useState(0); // Display time (in seconds)
     const [isActive, setIsActive] = useState(false);
     const [sessions, setSessions] = useState([]);
-    const [mode, setMode] = useState('tracker');
-    const [pomodoroStatus, setPomodoroStatus] = useState('work');
+    const [mode, setMode] = useState('tracker'); // 'tracker' or 'pomodoro'
+    const [pomodoroStatus, setPomodoroStatus] = useState('work'); // 'work', 'shortBreak', 'longBreak'
     const [pomodorosCompleted, setPomodorosCompleted] = useState(0);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [pomodoroSettings, setPomodoroSettings] = useState({ work: 25, shortBreak: 5, longBreak: 15 });
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     
-    // State for session name and subject tag
+    // State for session name and subject tag (from teammate's code)
     const [sessionName, setSessionName] = useState('');
     const [subjectTag, setSubjectTag] = useState('');
 
-    // State for inline editing of sessions
+    // State for inline editing of sessions (from teammate's code)
     const [editingSessionId, setEditingSessionId] = useState(null);
     const [editingName, setEditingName] = useState('');
     const [editingSubject, setEditingSubject] = useState('');
 
-
+    // Refs for accurate timer logic
     const intervalRef = useRef(null);
     const audioRef = useRef(null);
+    const startTimeRef = useRef(0); // When the timer (re)started
+    const pausedTimeRef = useRef(0); // For tracker mode: total time already elapsed when paused
+    const remainingTimeRef = useRef(0); // For pomodoro: time remaining when paused
+    const currentPhaseDurationRef = useRef(0); // Total duration of the current pomodoro phase
 
     // Initialise Firebase and connect to Firestore with your specific config
     const firebaseConfig = {
@@ -266,33 +270,52 @@ export default function App() {
         }
     }, [user, db]);
 
-    // Timer logic
+    // Helper function to get the duration for the current pomodoro status
+    const getDurationForStatus = (status) => {
+        switch (status) {
+            case 'shortBreak':
+                return pomodoroSettings.shortBreak * 60;
+            case 'longBreak':
+                return pomodoroSettings.longBreak * 60;
+            case 'work':
+            default:
+                return pomodoroSettings.work * 60;
+        }
+    };
+
+    // --- ACCURATE TIMER LOGIC ---
     useEffect(() => {
         if (isActive) {
             intervalRef.current = setInterval(() => {
+                const now = Date.now();
+                const elapsedSeconds = Math.floor((now - startTimeRef.current) / 1000);
+
                 if (mode === 'tracker') {
-                    setTime(prevTime => prevTime + 1);
-                } else { // Pomodoro mode
-                    setTime(prevTime => {
-                        if (prevTime > 0) return prevTime - 1;
-                        clearInterval(intervalRef.current);
+                    // Tracker mode: count up
+                    setTime(pausedTimeRef.current + elapsedSeconds);
+                } else {
+                    // Pomodoro mode: count down
+                    const remaining = currentPhaseDurationRef.current - elapsedSeconds;
+                    setTime(remaining);
+
+                    if (remaining <= 0) {
                         handleCycleEnd();
-                        return 0;
-                    });
+                    }
                 }
             }, 1000);
         } else {
             clearInterval(intervalRef.current);
         }
         return () => clearInterval(intervalRef.current);
-    }, [isActive, mode, pomodoroSettings]);
+    }, [isActive, mode, pomodoroSettings]); // Dependencies remain the same
 
     // When settings change, update the current timer if it's not running
     useEffect(() => {
         if (!isActive && mode === 'pomodoro') {
-            if (pomodoroStatus === 'work') setTime(pomodoroSettings.work * 60);
-            else if (pomodoroStatus === 'shortBreak') setTime(pomodoroSettings.shortBreak * 60);
-            else if (pomodoroStatus === 'longBreak') setTime(pomodoroSettings.longBreak * 60);
+            const newDuration = getDurationForStatus(pomodoroStatus);
+            setTime(newDuration);
+            remainingTimeRef.current = newDuration;
+            currentPhaseDurationRef.current = newDuration;
         }
     }, [pomodoroSettings]);
     
@@ -317,9 +340,12 @@ export default function App() {
         return subjectColors[index];
     };
 
-
+    // This function is now called by the interval when time runs out
     const handleCycleEnd = () => {
         if (audioRef.current) audioRef.current.play();
+
+        let nextStatus = 'work';
+        let nextDuration = pomodoroSettings.work * 60;
 
         if (pomodoroStatus === 'work') {
             const session = { 
@@ -338,36 +364,75 @@ export default function App() {
 
             const newCompleted = pomodorosCompleted + 1;
             setPomodorosCompleted(newCompleted);
+
             if (newCompleted % 4 === 0) {
-                setPomodoroStatus('longBreak');
-                setTime(pomodoroSettings.longBreak * 60);
+                nextStatus = 'longBreak';
+                nextDuration = pomodoroSettings.longBreak * 60;
             } else {
-                setPomodoroStatus('shortBreak');
-                setTime(pomodoroSettings.shortBreak * 60);
+                nextStatus = 'shortBreak';
+                nextDuration = pomodoroSettings.shortBreak * 60;
             }
         } else {
-            setPomodoroStatus('work');
-            setTime(pomodoroSettings.work * 60);
+            // If finishing a break, next status is always 'work'
+            nextStatus = 'work';
+            nextDuration = pomodoroSettings.work * 60;
         }
-        setIsActive(true); // Automatically start the next cycle
+        
+        setPomodoroStatus(nextStatus);
+        setTime(nextDuration);
+        currentPhaseDurationRef.current = nextDuration;
+        remainingTimeRef.current = nextDuration;
+        startTimeRef.current = Date.now(); // Auto-start the next cycle
+        setIsActive(true); 
     };
 
-    const handleStartStop = () => setIsActive(!isActive);
+    const handleStartStop = () => {
+        if (isActive) {
+            // PAUSING
+            setIsActive(false);
+            if (mode === 'tracker') {
+                pausedTimeRef.current = time; // Store elapsed time
+            } else {
+                remainingTimeRef.current = time; // Store remaining time
+            }
+        } else {
+            // (RE)STARTING
+            setIsActive(true);
+            startTimeRef.current = Date.now();
+            if (mode === 'pomodoro') {
+                // If resuming, use remaining time. If starting fresh, use full duration.
+                currentPhaseDurationRef.current = (remainingTimeRef.current > 0 && remainingTimeRef.current < getDurationForStatus(pomodoroStatus))
+                    ? remainingTimeRef.current
+                    : getDurationForStatus(pomodoroStatus);
+                
+                setTime(currentPhaseDurationRef.current); // Set display time
+            }
+        }
+    };
 
     const handleModeChange = (newMode) => {
         setIsActive(false);
         setMode(newMode);
+        setSessionName('');
+        setSubjectTag('');
+
         if (newMode === 'tracker') {
             setTime(0);
+            pausedTimeRef.current = 0;
         } else {
+            const workDuration = pomodoroSettings.work * 60;
             setPomodoroStatus('work');
-            setTime(pomodoroSettings.work * 60);
+            setTime(workDuration);
             setPomodorosCompleted(0);
+            currentPhaseDurationRef.current = workDuration;
+            remainingTimeRef.current = workDuration;
         }
     };
 
     const toggleSettings = () => {
-        if (isActive) setIsActive(false);
+        if (isActive) {
+            handleStartStop(); // Pause the timer if it's running
+        }
         setIsSettingsOpen(!isSettingsOpen);
     };
 
@@ -388,6 +453,7 @@ export default function App() {
         setTime(0);
         setSessionName('');
         setSubjectTag('');
+        pausedTimeRef.current = 0;
     };
 
     const handleLogout = async () => {
@@ -397,9 +463,10 @@ export default function App() {
     };
 
     const formatTime = (totalSeconds) => {
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = totalSeconds % 60;
+        const cleanSeconds = Math.max(0, Math.ceil(totalSeconds)); // Ensure it's never negative and round up
+        const hours = Math.floor(cleanSeconds / 3600);
+        const minutes = Math.floor((cleanSeconds % 3600) / 60);
+        const seconds = cleanSeconds % 60;
         return [hours, minutes, seconds].map(val => val.toString().padStart(2, '0')).join(':');
     };
 
@@ -587,8 +654,8 @@ export default function App() {
                     </ul>
                 </div>
             )}
-
-            <footer className="absolute bottom-4 text-slate-500 text-sm z-10">Hello Hello</footer>
+            
+            {/* Removed the "Hello Hello" footer */}
             <audio ref={audioRef} src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" preload="auto"></audio>
         </div>
     );
