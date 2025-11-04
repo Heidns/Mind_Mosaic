@@ -222,6 +222,8 @@ const ConfirmDeleteModal = ({ sessionName, onCancel, onConfirm }) => {
     );
 };
 
+
+
 // Spotify Music Widget
 const MusicWidget = ({ themeClass }) => {
     const theme = themes.find(t => t.class === themeClass) || themes[0];
