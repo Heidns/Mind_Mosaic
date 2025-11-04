@@ -7,7 +7,7 @@ import {
     signInAnonymously, 
     onAuthStateChanged, 
     signOut,
-    sendPasswordResetEmail // Import for password reset
+    sendPasswordResetEmail 
 } from 'firebase/auth';
 import { getFirestore, doc, setDoc, collection, onSnapshot, query, updateDoc } from 'firebase/firestore';
 
@@ -42,6 +42,14 @@ const SettingsIcon = () => (
     </svg>
 );
 
+// SVG icon for Closing Modals
+const CloseIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+    </svg>
+);
+
 // Icons for editing controls
 const EditIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>);
 const SaveIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>);
@@ -50,6 +58,24 @@ const CancelIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" hei
 // Icons for focus level
 const HighFocusIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.5 2.085c.347-.053.7-.085 1.06-.085 4.142 0 7.5 3.358 7.5 7.5 0 .36-.032.713-.085 1.06M14.5 21.915c-.347.053-.7.085-1.06.085-4.142 0-7.5-3.358-7.5-7.5 0-.36.032-.713.085-1.06m5.55-3.355a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M2 12h5m10 0h5"/></svg>);
 const LowFocusIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 10a4 4 0 0 0-4-4h-1.26A8 8 0 1 0 4 16.25"/><path d="M8 18h9a4 4 0 0 0 0-8h-1"/></svg>);
+
+// Icons for Theme and Fullscreen
+const ThemeIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 2.69l.1.08C16.14 6.2 18 9.17 18 12.3c0 3.3-2.69 6-6 6s-6-2.7-6-6c0-3.13 1.86-6.1 5.9-9.52l.1-.08Z"/>
+        <path d="M22 12c0 5.52-4.48 10-10 10S2 17.52 2 12 6.48 2 12 2s10 4.48 10 10Z"/>
+    </svg>
+);
+const FullScreenIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+    </svg>
+);
+const ExitFullScreenIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+    </svg>
+);
 
 
 // Settings Modal Component
@@ -93,7 +119,7 @@ const SettingsModal = ({ settings, setSettings, onClose }) => {
     );
 };
 
-// --- NEW --- Focus Rating Modal Component
+// Focus Rating Modal Component
 const FocusRatingModal = ({ onRate }) => {
     return (
         <div className="fixed inset-0 bg-black/60 z-30 flex items-center justify-center p-4">
@@ -115,6 +141,70 @@ const FocusRatingModal = ({ onRate }) => {
                     </button>
                 </div>
             </div>
+        </div>
+    );
+};
+
+// Theme definitions
+const themes = [
+    { name: 'Slate', class: 'theme-slate', bg: 'bg-slate-900', breakBg: 'bg-sky-900', cardBg: 'bg-slate-800/50', inputBg: 'bg-slate-900/70', spotifyTheme: '0' },
+    { name: 'Ocean', class: 'theme-ocean', bg: 'bg-blue-900', breakBg: 'bg-cyan-900', cardBg: 'bg-blue-800/50', inputBg: 'bg-blue-900/70', spotifyTheme: '0' },
+    { name: 'Forest', class: 'theme-forest', bg: 'bg-green-900', breakBg: 'bg-emerald-900', cardBg: 'bg-green-800/50', inputBg: 'bg-green-900/70', spotifyTheme: '0' },
+    { name: 'Light', class: 'theme-light', bg: 'bg-gray-100', breakBg: 'bg-sky-100', cardBg: 'bg-white/70', inputBg: 'bg-white/70', spotifyTheme: '1' },
+];
+
+// Theme Modal Component
+const ThemeModal = ({ currentTheme, setTheme, onClose }) => {
+    return (
+        <div className="fixed inset-0 bg-black/60 z-20 flex items-center justify-center p-4">
+            <div className="bg-slate-800 w-full max-w-md rounded-2xl shadow-lg p-6 border border-slate-700">
+                <div className="flex justify-between items-center mb-6">
+                    <h2 className="text-xl font-bold text-indigo-400">Select Theme</h2>
+                    <button onClick={onClose} className="text-slate-400 hover:text-white">
+                        <CloseIcon />
+                    </button>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                    {themes.map(theme => (
+                        <button
+                            key={theme.name}
+                            onClick={() => setTheme(theme.class)}
+                            className={`p-4 rounded-lg border-2 transition-all ${
+                                currentTheme === theme.class 
+                                    ? 'border-indigo-500 scale-105' 
+                                    : 'border-slate-700 hover:border-slate-500'
+                            } ${theme.bg} ${theme.cardBg === 'bg-white/70' ? 'text-black' : 'text-white'}`}
+                        >
+                            <span className={`block w-16 h-10 rounded-md ${theme.cardBg} mb-2 mx-auto border border-gray-400/20`}></span>
+                            {theme.name}
+                        </button>
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+
+// Spotify Music Widget
+const MusicWidget = ({ themeClass }) => {
+    // Find the current theme object, default to slate
+    const theme = themes.find(t => t.class === themeClass) || themes[0];
+    const spotifyUrl = `https://open.spotify.com/embed/playlist/37i9dQZF1DX8wWHvPMMfNA?si=4PiOOduHRSCRxiDnCfNVTA&pi=oQPyrGIASJmkA`;
+
+    return (
+        <div className="fixed bottom-4 right-4 z-20 w-full max-w-sm">
+            <iframe 
+                style={{borderRadius: "12px"}}
+                src={spotifyUrl}
+                width="100%" 
+                height="152" 
+                frameBorder="0" 
+                allowFullScreen="" 
+                allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" 
+                loading="lazy"
+                title="Spotify Music Player"
+            ></iframe>
         </div>
     );
 };
@@ -265,7 +355,6 @@ export default function App() {
     const [sessionName, setSessionName] = useState('');
     const [subjectTag, setSubjectTag] = useState('');
 
-    // --- NEW --- State to hold session data before rating
     const [sessionToRate, setSessionToRate] = useState(null);
 
     // State for inline editing of sessions
@@ -273,6 +362,11 @@ export default function App() {
     const [editingName, setEditingName] = useState('');
     const [editingSubject, setEditingSubject] = useState('');
     const [editingFocusLevel, setEditingFocusLevel] = useState('high');
+
+    // State for Theme and Fullscreen
+    const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
+    const [currentTheme, setCurrentTheme] = useState('theme-slate'); // Default theme
+    const [isFullScreen, setIsFullScreen] = useState(false);
 
 
     // Refs for accurate timer logic
@@ -399,7 +493,7 @@ export default function App() {
             clearInterval(intervalRef.current);
         }
         return () => clearInterval(intervalRef.current);
-    }, [isActive, mode, pomodoroSettings]); // Dependencies remain the same
+    }, [isActive, mode, pomodoroSettings]); 
 
     // When settings change, update the current timer if it's not running
     useEffect(() => {
@@ -409,8 +503,17 @@ export default function App() {
             remainingTimeRef.current = newDuration;
             currentPhaseDurationRef.current = newDuration;
         }
-    }, [pomodoroSettings, pomodoroStatus, mode, isActive]); // Added dependencies for robustness
+    }, [pomodoroSettings, pomodoroStatus, mode, isActive]);
     
+    // Fullscreen change listener
+    useEffect(() => {
+        const handleFullScreenChange = () => {
+            setIsFullScreen(!!document.fullscreenElement);
+        };
+        document.addEventListener('fullscreenchange', handleFullScreenChange);
+        return () => document.removeEventListener('fullscreenchange', handleFullScreenChange);
+    }, []);
+
     // Helper function to get consistent color for subjects
     const subjectColors = [
         { bg: 'bg-red-900', text: 'text-red-300' },
@@ -456,7 +559,7 @@ export default function App() {
                 subject: subjectTag || 'General'
                 // Focus level will be added in handleSessionRated
             };
-            // --- NEW --- Show rating modal instead of saving immediately
+            // Show rating modal instead of saving immediately
             setSessionToRate(session); 
         } else {
             // If finishing a break, just start the next 'work' cycle immediately
@@ -464,13 +567,13 @@ export default function App() {
         }
     };
 
-    // --- NEW --- Function to start the next pomodoro phase (called after rating or if it's a break)
+    // Function to start the next pomodoro phase (called after rating or if it's a break)
     const startNextPomodoroPhase = (nextStatus) => {
         let nextDuration;
         
         if (nextStatus === 'work') {
             nextDuration = pomodoroSettings.work * 60;
-        } else {
+        } else { // This means we are starting a break
             const newCompleted = pomodorosCompleted + 1;
             setPomodorosCompleted(newCompleted);
             
@@ -491,7 +594,7 @@ export default function App() {
         setIsActive(true); 
     };
 
-    // --- NEW --- Function called by the FocusRatingModal
+    // Function called by the FocusRatingModal
     const handleSessionRated = (focusLevel) => {
         if (!sessionToRate) return;
 
@@ -540,6 +643,7 @@ export default function App() {
                 
                 setTime(currentPhaseDurationRef.current); // Set display time
             }
+            // Tracker mode will automatically pick up pausedTimeRef.current in the interval
         }
     };
 
@@ -569,6 +673,24 @@ export default function App() {
         setIsSettingsOpen(!isSettingsOpen);
     };
 
+    // Toggle Theme Modal
+    const toggleThemeModal = () => {
+        setIsThemeModalOpen(!isThemeModalOpen);
+    };
+
+    // Toggle Fullscreen
+    const toggleFullScreen = () => {
+        if (!isFullScreen) {
+            document.documentElement.requestFullscreen().catch((err) => {
+                console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+            });
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        }
+    };
+
     const handleSaveSession = () => {
         if (time > 0) {
             const session = { 
@@ -580,7 +702,7 @@ export default function App() {
                 subject: subjectTag || 'General'
                 // Focus level will be added in handleSessionRated
             };
-            // --- NEW --- Show rating modal instead of saving immediately
+            // Show rating modal instead of saving immediately
             setSessionToRate(session);
         }
         setIsActive(false);
@@ -607,8 +729,23 @@ export default function App() {
         longBreak: "Take a Long Break"
     }[pomodoroStatus];
 
+    // Find the theme object to get class names
+    const theme = themes.find(t => t.class === currentTheme) || themes[0];
     const isBreak = mode === 'pomodoro' && (pomodoroStatus === 'shortBreak' || pomodoroStatus === 'longBreak');
-    const backgroundClass = isBreak ? 'bg-sky-900' : 'bg-slate-900';
+    
+    // Dynamic background class based on theme and break status
+    const backgroundClass = isBreak ? theme.breakBg : theme.bg;
+    // Dynamic text color for light theme
+    const textClass = theme.class === 'theme-light' ? 'text-slate-900' : 'text-white';
+    // Dynamic input/card colors
+    const cardBgClass = theme.cardBg;
+    const inputBgClass = theme.inputBg;
+    const textMutedClass = theme.class === 'theme-light' ? 'text-slate-500' : 'text-slate-400';
+    const textHeaderClass = theme.class === 'theme-light' ? 'text-indigo-600' : 'text-indigo-400';
+    const textPrimaryClass = theme.class === 'theme-light' ? 'text-slate-800' : 'text-white';
+    const textSecondaryClass = theme.class === 'theme-light' ? 'text-slate-600' : 'text-slate-300';
+    const borderColorClass = theme.class === 'theme-light' ? 'border-slate-300' : 'border-slate-700';
+
 
     // Handlers for editing a session
     const handleEditClick = (session) => {
@@ -617,14 +754,12 @@ export default function App() {
         setEditingSubject(session.subject);
         setEditingFocusLevel(session.focusLevel || 'high'); // Set editing focus level
     };
-
     const handleCancelEdit = () => {
         setEditingSessionId(null);
         setEditingName('');
         setEditingSubject('');
         setEditingFocusLevel('high'); // Reset editing focus level
     };
-
     const handleUpdateSession = async () => {
         if (!editingSessionId) return;
         if (!user || user.isAnonymous) {
@@ -649,7 +784,7 @@ export default function App() {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-slate-900 text-white flex items-center justify-center">
+            <div className={`min-h-screen ${backgroundClass} ${textClass} flex items-center justify-center`}>
                 <div className="animate-spin rounded-full h-32 w-32 border-t-2 border-b-2 border-indigo-500"></div>
             </div>
         );
@@ -660,29 +795,39 @@ export default function App() {
     }
 
     return (
-        <div className={`min-h-screen ${backgroundClass} text-white flex flex-col items-center justify-center font-sans p-4 relative overflow-hidden transition-colors duration-1000 ease-in-out`}>
-            {/* --- NEW --- Render Rating Modal */}
+        <div className={`min-h-screen ${backgroundClass} ${textClass} flex flex-col items-center justify-center font-sans p-4 relative overflow-hidden transition-colors duration-1000 ease-in-out`}>
             {sessionToRate && <FocusRatingModal onRate={handleSessionRated} />}
-
+            {isThemeModalOpen && <ThemeModal currentTheme={currentTheme} setTheme={setCurrentTheme} onClose={toggleThemeModal} />}
+            
             <div className="absolute inset-0 z-0 opacity-5" style={{
                 backgroundImage: 'linear-gradient(45deg, #4f46e5 25%, transparent 25%), linear-gradient(-45deg, #4f46e5 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #4f46e5 75%), linear-gradient(-45deg, transparent 75%, #4f46e5 75%)',
                 backgroundSize: '20px 20px', backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
             }}></div>
             <div className="w-full flex justify-end p-4 absolute top-0 right-0 z-10">
-                <button onClick={handleLogout} className="px-4 py-2 rounded-lg text-slate-300 hover:bg-slate-700 transition-colors text-sm font-semibold">
+                <button onClick={handleLogout} className={`px-4 py-2 rounded-lg ${textSecondaryClass} hover:${cardBgClass} transition-colors text-sm font-semibold`}>
                     Logout
                 </button>
             </div>
             {isSettingsOpen && <SettingsModal settings={pomodoroSettings} setSettings={setPomodoroSettings} onClose={() => setIsSettingsOpen(false)} />}
-            <div className="w-full max-w-md mx-auto bg-slate-800/50 backdrop-blur-sm rounded-2xl shadow-2xl p-6 md:p-8 z-10 text-center border border-slate-700">
-                <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-indigo-400 mb-2">Mind Mosaic</h1>
+            <div className={`w-full max-w-md mx-auto ${cardBgClass} backdrop-blur-sm rounded-2xl shadow-2xl p-6 md:p-8 z-10 text-center ${borderColorClass} border`}>
+                <h1 className={`text-3xl md:text-4xl font-bold tracking-tight ${textHeaderClass} mb-2`}>Mind Mosaic</h1>
                 <div className="flex items-center justify-center mb-6 mt-4">
                     <div className="bg-slate-700/50 p-1 rounded-lg flex justify-center space-x-1 w-full max-w-xs">
-                        <button onClick={() => handleModeChange('tracker')} className={`px-4 py-2 rounded-md text-sm font-medium transition-colors w-1/2 ${mode === 'tracker' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-600/50'}`}>Tracker</button>
-                        <button onClick={() => handleModeChange('pomodoro')} className={`px-4 py-2 rounded-md text-sm font-medium transition-colors w-1/2 ${mode === 'pomodoro' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-slate-600/50'}`}>Pomodoro</button>
+                        <button onClick={() => handleModeChange('tracker')} className={`px-4 py-2 rounded-md text-sm font-medium transition-colors w-1/2 ${mode === 'tracker' ? 'bg-indigo-600 text-white' : `${textSecondaryClass} hover:bg-slate-600/50'}`}`}>Tracker</button>
+                        <button onClick={() => handleModeChange('pomodoro')} className={`px-4 py-2 rounded-md text-sm font-medium transition-colors w-1/2 ${mode === 'pomodoro' ? 'bg-indigo-600 text-white' : `${textSecondaryClass} hover:bg-slate-600/50'}`}`}>Pomodoro</button>
                     </div>
+                    
+                    {/* Theme Button */}
+                    <button onClick={toggleThemeModal} className={`${textMutedClass} hover:${textHeaderClass} transition-colors ml-3`} aria-label="Change theme">
+                        <ThemeIcon />
+                    </button>
+                    {/* Fullscreen Button */}
+                    <button onClick={toggleFullScreen} className={`${textMutedClass} hover:${textHeaderClass} transition-colors ml-3`} aria-label="Toggle fullscreen">
+                        {isFullScreen ? <ExitFullScreenIcon /> : <FullScreenIcon />}
+                    </button>
+                    
                     {mode === 'pomodoro' && (
-                        <button onClick={toggleSettings} className="ml-3 text-slate-400 hover:text-indigo-400 transition-colors" aria-label="Open settings">
+                        <button onClick={toggleSettings} className={`${textMutedClass} hover:${textHeaderClass} transition-colors ml-3`} aria-label="Open settings">
                             <SettingsIcon />
                         </button>
                     )}
@@ -694,26 +839,31 @@ export default function App() {
                         placeholder="Session Name (e.g., Chapter 5 Reading)"
                         value={sessionName}
                         onChange={(e) => setSessionName(e.target.value)}
-                        className="w-full bg-slate-900/70 border border-slate-600 rounded-lg p-3 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                        className={`w-full ${inputBgClass} ${borderColorClass} border rounded-lg p-3 ${textPrimaryClass} placeholder-${textMutedClass} focus:ring-2 focus:ring-indigo-500 focus:outline-none`}
+                        disabled={isBreak}
                     />
                     <input
                         type="text"
                         placeholder="Subject (e.g., Physics, History)"
                         value={subjectTag}
                         onChange={(e) => setSubjectTag(e.target.value)}
-                        className="w-full bg-slate-900/70 border border-slate-600 rounded-lg p-3 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                        className={`w-full ${inputBgClass} ${borderColorClass} border rounded-lg p-3 ${textPrimaryClass} placeholder-${textMutedClass} focus:ring-2 focus:ring-indigo-500 focus:outline-none`}
+                        disabled={isBreak}
                     />
-                    {/* --- REMOVED --- Focus Level Toggle removed from here */}
                 </div>
 
-                {mode === 'pomodoro' && <p className="text-indigo-300 mb-4 font-semibold">{pomodoroPhaseText}</p>}
+                {mode === 'pomodoro' && <p className={`text-indigo-300 mb-4 font-semibold ${theme.class === 'theme-light' ? 'text-indigo-600' : 'text-indigo-300'}`}>{pomodoroPhaseText}</p>}
 
-                <div className="bg-slate-900 rounded-lg p-6 mb-8 text-6xl md:text-7xl font-mono tracking-wider tabular-nums shadow-inner border border-slate-700">
+                <div className={`rounded-lg p-6 mb-8 text-6xl md:text-7xl font-mono tracking-wider tabular-nums shadow-inner ${borderColorClass} border ${inputBgClass}`}>
                     {formatTime(time)}
                 </div>
 
                 <div className="flex items-center justify-center space-x-4">
-                    <button onClick={handleStartStop} className={`w-20 h-20 rounded-full flex items-center justify-center text-white transition-all duration-300 ease-in-out shadow-lg focus:outline-none focus:ring-4 focus:ring-opacity-50 ${isActive ? 'bg-yellow-500 hover:bg-yellow-600 focus:ring-yellow-400' : 'bg-green-500 hover:bg-green-600 focus:ring-green-400'}`}>
+                    <button 
+                        onClick={handleStartStop} 
+                        className={`w-20 h-20 rounded-full flex items-center justify-center text-white transition-all duration-300 ease-in-out shadow-lg focus:outline-none focus:ring-4 focus:ring-opacity-50 ${isActive ? 'bg-yellow-500 hover:bg-yellow-600 focus:ring-yellow-400' : 'bg-green-500 hover:bg-green-600 focus:ring-green-400'}`}
+                        disabled={isBreak && mode === 'pomodoro'} // Disable start/stop during breaks
+                    >
                         {isActive ? <PauseIcon /> : <PlayIcon />}
                     </button>
                     {mode === 'tracker' && (
@@ -722,21 +872,20 @@ export default function App() {
                         </button>
                     )}
                 </div>
-                {mode === 'pomodoro' && <div className="mt-4 text-slate-400">Completed Pomodoros: <span className="font-bold text-indigo-300">{pomodorosCompleted}</span></div>}
+                {mode === 'pomodoro' && <div className={`mt-4 ${textMutedClass}`}>Completed Pomodoros: <span className={`font-bold ${theme.class === 'theme-light' ? 'text-indigo-600' : 'text-indigo-300'}`}>{pomodorosCompleted}</span></div>}
             </div>
 
             {sessions.length > 0 && (
-                <div className="w-full max-w-md mx-auto bg-slate-800/50 backdrop-blur-sm rounded-2xl shadow-2xl p-6 md:p-8 z-10 mt-8 border border-slate-700">
-                    <h2 className="text-2xl font-bold text-indigo-400 mb-4 text-center">Session History</h2>
+                <div className={`w-full max-w-md mx-auto ${cardBgClass} backdrop-blur-sm rounded-2xl shadow-2xl p-6 md:p-8 z-10 mt-8 ${borderColorClass} border`}>
+                    <h2 className={`text-2xl font-bold ${textHeaderClass} mb-4 text-center`}>Session History</h2>
                     <ul className="space-y-3 text-left max-h-72 overflow-y-auto pr-2">
                         {sessions.map(session => {
                             const isEditing = editingSessionId === session.id;
                             const subjectColor = getSubjectColor(isEditing ? editingSubject : session.subject);
-                            // Get focus color based on editing or saved state
                             const focusColor = getFocusColor(isEditing ? editingFocusLevel : session.focusLevel);
                             
                             return (
-                                <li key={session.id} className={`bg-slate-900 p-3 rounded-lg border transition-colors ${isEditing ? 'border-indigo-500' : 'border-slate-700'}`}>
+                                <li key={session.id} className={`${inputBgClass} p-3 rounded-lg border transition-colors ${isEditing ? 'border-indigo-500' : borderColorClass}`}>
                                     {isEditing ? (
                                         // EDIT MODE
                                         <div className="space-y-3">
@@ -745,33 +894,33 @@ export default function App() {
                                                 value={editingName}
                                                 onChange={(e) => setEditingName(e.target.value)}
                                                 placeholder="Untitled Session"
-                                                className="w-full bg-slate-800 border border-slate-600 rounded-md p-2 text-white font-bold focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                                                className={`w-full bg-slate-800 ${borderColorClass} border rounded-md p-2 ${textPrimaryClass} font-bold focus:ring-1 focus:ring-indigo-500 focus:outline-none`}
                                             />
                                             <input
                                                 type="text"
                                                 value={editingSubject}
                                                 onChange={(e) => setEditingSubject(e.target.value)}
                                                 placeholder="General"
-                                                className="w-full bg-slate-800 border border-slate-600 rounded-md p-2 text-white text-sm focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                                                className={`w-full bg-slate-800 ${borderColorClass} border rounded-md p-2 ${textPrimaryClass} text-sm focus:ring-1 focus:ring-indigo-500 focus:outline-none`}
                                             />
                                             {/* Focus Level Toggle for Editing */}
                                             <div className="flex gap-2">
                                                 <button
                                                     onClick={() => setEditingFocusLevel('high')}
-                                                    className={`flex items-center gap-2 px-3 py-1 rounded-md text-xs transition-colors ${editingFocusLevel === 'high' ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
+                                                    className={`flex items-center gap-2 px-3 py-1 rounded-md text-xs transition-colors ${editingFocusLevel === 'high' ? 'bg-emerald-600 text-white' : `bg-slate-700 ${textSecondaryClass} hover:bg-slate-600`}`}
                                                 >
                                                     <HighFocusIcon /> High
                                                 </button>
                                                 <button
                                                     onClick={() => setEditingFocusLevel('low')}
-                                                    className={`flex items-center gap-2 px-3 py-1 rounded-md text-xs transition-colors ${editingFocusLevel === 'low' ? 'bg-amber-600 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
+                                                    className={`flex items-center gap-2 px-3 py-1 rounded-md text-xs transition-colors ${editingFocusLevel === 'low' ? 'bg-amber-600 text-white' : `bg-slate-700 ${textSecondaryClass} hover:bg-slate-600`}`}
                                                 >
                                                     <LowFocusIcon /> Low
                                                 </button>
                                             </div>
                                             <div className="flex justify-end items-center gap-2 mt-2">
-                                                <span className="font-mono text-lg text-indigo-300 mr-auto">{formatTime(session.duration)}</span>
-                                                <button onClick={handleCancelEdit} className="p-2 text-slate-400 hover:text-white hover:bg-slate-700 rounded-md transition-colors"><CancelIcon /></button>
+                                                <span className={`font-mono text-lg ${theme.class === 'theme-light' ? 'text-indigo-600' : 'text-indigo-300'} mr-auto`}>{formatTime(session.duration)}</span>
+                                                <button onClick={handleCancelEdit} className={`p-2 ${textMutedClass} hover:${textPrimaryClass} hover:bg-slate-700 rounded-md transition-colors`}><CancelIcon /></button>
                                                 <button onClick={handleUpdateSession} className="p-2 text-green-400 hover:text-white hover:bg-green-600 rounded-md transition-colors"><SaveIcon /></button>
                                             </div>
                                         </div>
@@ -779,7 +928,7 @@ export default function App() {
                                         // DISPLAY MODE
                                         <div className="flex justify-between items-center">
                                             <div className="flex-grow pr-4 overflow-hidden">
-                                                <p className="font-bold text-white truncate">{session.name}</p>
+                                                <p className={`font-bold ${textPrimaryClass} truncate`}>{session.name}</p>
                                                 <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                                                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${session.type === 'Pomodoro' ? 'bg-green-900 text-green-300' : 'bg-sky-900 text-sky-300'}`}>{session.type}</span>
                                                     {session.subject && (
@@ -796,12 +945,12 @@ export default function App() {
                                             </div>
                                             <div className="flex items-center gap-3 flex-shrink-0">
                                                 <div className="flex-shrink-0 text-right">
-                                                    <span className="font-mono text-lg text-indigo-300 bg-slate-700 px-3 py-1 rounded">
+                                                    <span className={`font-mono text-lg ${theme.class === 'theme-light' ? 'text-indigo-600' : 'text-indigo-300'} bg-slate-700 px-3 py-1 rounded`}>
                                                         {formatTime(session.duration)}
                                                     </span>
-                                                    <div className="text-slate-400 text-xs mt-1">{new Date(session.date).toLocaleDateString()}</div>
+                                                    <div className={`${textMutedClass} text-xs mt-1`}>{new Date(session.date).toLocaleDateString()}</div>
                                                 </div>
-                                                <button onClick={() => handleEditClick(session)} className="p-2 text-slate-400 hover:text-indigo-400 hover:bg-slate-700 rounded-md transition-colors">
+                                                <button onClick={() => handleEditClick(session)} className={`p-2 ${textMutedClass} hover:${textHeaderClass} hover:bg-slate-700 rounded-md transition-colors`}>
                                                     <EditIcon />
                                                 </button>
                                             </div>
@@ -813,6 +962,9 @@ export default function App() {
                     </ul>
                 </div>
             )}
+            
+            {/* Music Widget rendered here */}
+            {user && <MusicWidget themeClass={currentTheme} />}
             
             <audio ref={audioRef} src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" preload="auto"></audio>
         </div>
