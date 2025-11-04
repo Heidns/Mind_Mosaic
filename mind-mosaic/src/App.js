@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { initializeApp } from 'firebase/app';
 import { 
     getAuth, 
@@ -9,57 +9,52 @@ import {
     signOut,
     sendPasswordResetEmail 
 } from 'firebase/auth';
-import { getFirestore, doc, setDoc, collection, onSnapshot, query, updateDoc } from 'firebase/firestore';
+import { 
+    getFirestore, 
+    doc, 
+    setDoc, 
+    collection, 
+    onSnapshot, 
+    query, 
+    updateDoc, 
+    deleteDoc
+} from 'firebase/firestore';
 
-// A simple SVG icon for the play button
+// --- SVG Icons ---
 const PlayIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <polygon points="5 3 19 12 5 21 5 3"></polygon>
     </svg>
 );
-
-// A simple SVG icon for the pause button
 const PauseIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="6" y="4" width="4" height="16"></rect>
         <rect x="14" y="4" width="4" height="16"></rect>
     </svg>
 );
-
-// A simple SVG icon for the finish flag
 const FlagIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
         <line x1="4" y1="22" x2="4" y2="15"></line>
     </svg>
 );
-
-// A simple SVG icon for settings
 const SettingsIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="3"></circle>
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
     </svg>
 );
-
-// SVG icon for Closing Modals
 const CloseIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <line x1="18" y1="6" x2="6" y2="18"></line>
         <line x1="6" y1="6" x2="18" y2="18"></line>
     </svg>
 );
-
-// Icons for editing controls
 const EditIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>);
 const SaveIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>);
 const CancelIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>);
-
-// Icons for focus level
 const HighFocusIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.5 2.085c.347-.053.7-.085 1.06-.085 4.142 0 7.5 3.358 7.5 7.5 0 .36-.032.713-.085 1.06M14.5 21.915c-.347.053-.7.085-1.06.085-4.142 0-7.5-3.358-7.5-7.5 0-.36.032-.713.085-1.06m5.55-3.355a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M2 12h5m10 0h5"/></svg>);
 const LowFocusIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 10a4 4 0 0 0-4-4h-1.26A8 8 0 1 0 4 16.25"/><path d="M8 18h9a4 4 0 0 0 0-8h-1"/></svg>);
-
-// Icons for Theme and Fullscreen
 const ThemeIcon = () => (
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 2.69l.1.08C16.14 6.2 18 9.17 18 12.3c0 3.3-2.69 6-6 6s-6-2.7-6-6c0-3.13 1.86-6.1 5.9-9.52l.1-.08Z"/>
@@ -76,9 +71,24 @@ const ExitFullScreenIcon = () => (
         <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
     </svg>
 );
+const SearchIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+);
+const DeleteIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="3 6 5 6 21 6"></polyline>
+        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        <line x1="10" y1="11" x2="10" y2="17"></line>
+        <line x1="14" y1="11" x2="14" y2="17"></line>
+    </svg>
+);
+// --- END SVG Icons ---
 
 
-// Settings Modal Component
+// --- Modals ---
 const SettingsModal = ({ settings, setSettings, onClose }) => {
     const [localSettings, setLocalSettings] = useState(settings);
 
@@ -119,7 +129,6 @@ const SettingsModal = ({ settings, setSettings, onClose }) => {
     );
 };
 
-// Focus Rating Modal Component
 const FocusRatingModal = ({ onRate }) => {
     return (
         <div className="fixed inset-0 bg-black/60 z-30 flex items-center justify-center p-4">
@@ -185,13 +194,38 @@ const ThemeModal = ({ currentTheme, setTheme, onClose }) => {
     );
 };
 
+// Confirmation Modal for Deleting
+const ConfirmDeleteModal = ({ sessionName, onCancel, onConfirm }) => {
+    return (
+        <div className="fixed inset-0 bg-black/60 z-30 flex items-center justify-center p-4">
+            <div className="bg-slate-800 w-full max-w-sm rounded-2xl shadow-lg p-6 border border-slate-700 text-center">
+                <h2 className="text-xl font-bold text-white mb-4">Delete Session?</h2>
+                <p className="text-slate-300 mb-6">
+                    Are you sure you want to delete the session: <strong className="text-indigo-300">{sessionName}</strong>? This action cannot be undone.
+                </p>
+                <div className="flex justify-center gap-4">
+                    <button
+                        onClick={onCancel}
+                        className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg transition-colors bg-slate-700 text-slate-300 hover:bg-slate-600"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        onClick={onConfirm}
+                        className="flex w-full items-center justify-center gap-2 px-4 py-3 rounded-lg transition-colors bg-red-600 text-white hover:bg-red-700"
+                    >
+                        Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
 
 // Spotify Music Widget
 const MusicWidget = ({ themeClass }) => {
-    // Find the current theme object, default to slate
     const theme = themes.find(t => t.class === themeClass) || themes[0];
     const spotifyUrl = `https://open.spotify.com/embed/playlist/37i9dQZF1DX8wWHvPMMfNA?si=4PiOOduHRSCRxiDnCfNVTA&pi=oQPyrGIASJmkA`;
-
 
     return (
         <div className="fixed bottom-4 right-4 z-20 w-full max-w-sm">
@@ -216,9 +250,9 @@ const AuthScreen = ({ onLogin }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [isLoginMode, setIsLoginMode] = useState(true);
-    const [message, setMessage] = useState(''); // Handles both errors and success messages
+    const [message, setMessage] = useState('');
     const [loading, setLoading] = useState(false);
-    const [resetLoading, setResetLoading] = useState(false); // Separate loading for reset
+    const [resetLoading, setResetLoading] = useState(false);
 
     const handleAuth = async () => {
         setLoading(true);
@@ -248,7 +282,6 @@ const AuthScreen = ({ onLogin }) => {
         setLoading(false);
     };
 
-    // Password Reset Handler
     const handlePasswordReset = async () => {
         if (!email) {
             setMessage('Please enter your email to reset your password.');
@@ -298,7 +331,6 @@ const AuthScreen = ({ onLogin }) => {
                         />
                     )}
                 </div>
-                {/* Updated message display to handle success (green) and error (red) */}
                 {message && (
                     <p className={`text-sm text-center mt-4 ${message.startsWith('Password reset') ? 'text-green-400' : 'text-red-400'}`}>
                         {message}
@@ -342,33 +374,31 @@ const AuthScreen = ({ onLogin }) => {
 
 // Main App Component
 export default function App() {
-    const [time, setTime] = useState(0); // Display time (in seconds)
+    const [time, setTime] = useState(0); 
     const [isActive, setIsActive] = useState(false);
     const [sessions, setSessions] = useState([]);
-    const [mode, setMode] = useState('tracker'); // 'tracker' or 'pomodoro'
-    const [pomodoroStatus, setPomodoroStatus] = useState('work'); // 'work', 'shortBreak', 'longBreak'
+    const [mode, setMode] = useState('tracker'); 
+    const [pomodoroStatus, setPomodoroStatus] = useState('work'); 
     const [pomodorosCompleted, setPomodorosCompleted] = useState(0);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [pomodoroSettings, setPomodoroSettings] = useState({ work: 25, shortBreak: 5, longBreak: 15 });
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
-    
     const [sessionName, setSessionName] = useState('');
     const [subjectTag, setSubjectTag] = useState('');
-
     const [sessionToRate, setSessionToRate] = useState(null);
-
-    // State for inline editing of sessions
     const [editingSessionId, setEditingSessionId] = useState(null);
     const [editingName, setEditingName] = useState('');
     const [editingSubject, setEditingSubject] = useState('');
     const [editingFocusLevel, setEditingFocusLevel] = useState('high');
-
-    // State for Theme and Fullscreen
     const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
-    const [currentTheme, setCurrentTheme] = useState('theme-slate'); // Default theme
+    const [currentTheme, setCurrentTheme] = useState('theme-slate'); 
     const [isFullScreen, setIsFullScreen] = useState(false);
-
+    
+    const [searchQuery, setSearchQuery] = useState('');
+    const [sessionToDelete, setSessionToDelete] = useState(null);
+    // --- NEW --- State for focus filter
+    const [focusFilter, setFocusFilter] = useState('all'); // 'all', 'high', 'low'
 
     // Refs for accurate timer logic
     const intervalRef = useRef(null);
@@ -378,7 +408,7 @@ export default function App() {
     const remainingTimeRef = useRef(0); 
     const currentPhaseDurationRef = useRef(0); 
 
-    // Initialise Firebase and connect to Firestore with your specific config
+    // Initialise Firebase
     const firebaseConfig = {
       apiKey: "AIzaSyB9cGF0cjM2D23EbI0CLqHMvXeNvUyx0iI",
       authDomain: "mindmosaic-dv.firebaseapp.com",
@@ -389,9 +419,8 @@ export default function App() {
       measurementId: "G-HFKH1WFCBK"
     };
 
-    const appId = "mindmosaic-dv"; // Use your projectId for the app ID
+    const appId = "mindmosaic-dv"; 
 
-    // Initialize Firebase only once
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
     const auth = getAuth(app);
@@ -404,6 +433,16 @@ export default function App() {
             await setDoc(docRef, newSession);
         } catch (e) {
             console.error("Error adding document: ", e);
+        }
+    };
+
+    const deleteSessionFromFirestore = async (sessionId) => {
+        if (!user || user.isAnonymous) return;
+        try {
+            const docRef = doc(db, `/artifacts/${appId}/users/${user.uid}/sessions`, sessionId.toString());
+            await deleteDoc(docRef);
+        } catch (e) {
+            console.error("Error deleting document: ", e);
         }
     };
 
@@ -420,7 +459,6 @@ export default function App() {
                 querySnapshot.forEach((doc) => {
                     fetchedSessions.push(doc.data());
                 });
-                // Sort sessions by date descending
                 setSessions(fetchedSessions.sort((a, b) => b.id - a.id));
             });
             return () => unsubscribe();
@@ -436,7 +474,6 @@ export default function App() {
             setLoading(false);
             return;
         }
-
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
             if (currentUser) {
                 setUser(currentUser);
@@ -476,15 +513,11 @@ export default function App() {
                 const elapsedSeconds = Math.floor((now - startTimeRef.current) / 1000);
 
                 if (mode === 'tracker') {
-                    // Tracker mode: count up
                     setTime(pausedTimeRef.current + elapsedSeconds);
                 } else {
-                    // Pomodoro mode: count down
                     const remaining = currentPhaseDurationRef.current - elapsedSeconds;
                     setTime(remaining);
-
                     if (remaining <= 0) {
-                        // Clear interval *before* handling cycle end to prevent multiple fires
                         clearInterval(intervalRef.current);
                         handleCycleEnd();
                     }
@@ -548,7 +581,7 @@ export default function App() {
     // This function is now called by the interval when time runs out
     const handleCycleEnd = () => {
         if (audioRef.current) audioRef.current.play();
-        setIsActive(false); // Stop the timer
+        setIsActive(false); 
 
         if (pomodoroStatus === 'work') {
             const session = { 
@@ -558,12 +591,9 @@ export default function App() {
                 type: 'Pomodoro',
                 name: sessionName || `Pomodoro Session`,
                 subject: subjectTag || 'General'
-                // Focus level will be added in handleSessionRated
             };
-            // Show rating modal instead of saving immediately
             setSessionToRate(session); 
         } else {
-            // If finishing a break, just start the next 'work' cycle immediately
             startNextPomodoroPhase('work');
         }
     };
@@ -574,7 +604,7 @@ export default function App() {
         
         if (nextStatus === 'work') {
             nextDuration = pomodoroSettings.work * 60;
-        } else { // This means we are starting a break
+        } else { 
             const newCompleted = pomodorosCompleted + 1;
             setPomodorosCompleted(newCompleted);
             
@@ -591,30 +621,25 @@ export default function App() {
         setTime(nextDuration);
         currentPhaseDurationRef.current = nextDuration;
         remainingTimeRef.current = nextDuration;
-        startTimeRef.current = Date.now(); // Auto-start the next cycle
+        startTimeRef.current = Date.now(); 
         setIsActive(true); 
     };
 
     // Function called by the FocusRatingModal
     const handleSessionRated = (focusLevel) => {
         if (!sessionToRate) return;
-
         const finalSession = { ...sessionToRate, focusLevel: focusLevel };
         
-        // Save to state and DB
         setSessions(prev => [finalSession, ...prev]);
         saveSessionToFirestore(finalSession);
         
-        // Clear inputs and hide modal
         setSessionName('');
         setSubjectTag('');
         setSessionToRate(null);
 
         if (finalSession.type === 'Pomodoro') {
-            // Now that rating is done, start the break
-            startNextPomodoroPhase('break'); // 'break' will be auto-converted to short/long
+            startNextPomodoroPhase('break');
         } else {
-            // This was a Tracker session, so just reset
             setIsActive(false);
             setTime(0);
             pausedTimeRef.current = 0;
@@ -624,27 +649,23 @@ export default function App() {
 
     const handleStartStop = () => {
         if (isActive) {
-            // PAUSING
             setIsActive(false);
             if (mode === 'tracker') {
-                pausedTimeRef.current = time; // Store elapsed time
+                pausedTimeRef.current = time; 
             } else {
-                remainingTimeRef.current = time; // Store remaining time
+                remainingTimeRef.current = time; 
             }
         } else {
-            // (RE)STARTING
             setIsActive(true);
             startTimeRef.current = Date.now();
             if (mode === 'pomodoro') {
-                // If resuming, use remaining time. If starting fresh, use full duration.
                 const duration = getDurationForStatus(pomodoroStatus);
                 currentPhaseDurationRef.current = (remainingTimeRef.current > 0 && remainingTimeRef.current < duration)
                     ? remainingTimeRef.current
                     : duration;
                 
-                setTime(currentPhaseDurationRef.current); // Set display time
+                setTime(currentPhaseDurationRef.current); 
             }
-            // Tracker mode will automatically pick up pausedTimeRef.current in the interval
         }
     };
 
@@ -669,17 +690,15 @@ export default function App() {
 
     const toggleSettings = () => {
         if (isActive) {
-            handleStartStop(); // Pause the timer if it's running
+            handleStartStop();
         }
         setIsSettingsOpen(!isSettingsOpen);
     };
 
-    // Toggle Theme Modal
     const toggleThemeModal = () => {
         setIsThemeModalOpen(!isThemeModalOpen);
     };
 
-    // Toggle Fullscreen
     const toggleFullScreen = () => {
         if (!isFullScreen) {
             document.documentElement.requestFullscreen().catch((err) => {
@@ -701,23 +720,28 @@ export default function App() {
                 type: 'Tracker',
                 name: sessionName || 'Untitled Session',
                 subject: subjectTag || 'General'
-                // Focus level will be added in handleSessionRated
             };
-            // Show rating modal instead of saving immediately
             setSessionToRate(session);
         }
         setIsActive(false);
-        // Don't reset time or inputs here, wait for rating
+    };
+
+    // Delete Handler
+    const handleConfirmDelete = async () => {
+        if (!sessionToDelete) return;
+        await deleteSessionFromFirestore(sessionToDelete);
+        setSessionToDelete(null); // Close modal
     };
 
     const handleLogout = async () => {
         if (auth) {
             await signOut(auth);
+            setSessionToDelete(null); 
         }
     };
 
     const formatTime = (totalSeconds) => {
-        const cleanSeconds = Math.max(0, Math.ceil(totalSeconds)); // Ensure it's never negative and round up
+        const cleanSeconds = Math.max(0, Math.ceil(totalSeconds));
         const hours = Math.floor(cleanSeconds / 3600);
         const minutes = Math.floor((cleanSeconds % 3600) / 60);
         const seconds = cleanSeconds % 60;
@@ -730,15 +754,11 @@ export default function App() {
         longBreak: "Take a Long Break"
     }[pomodoroStatus];
 
-    // Find the theme object to get class names
+    // Theme and style calculations
     const theme = themes.find(t => t.class === currentTheme) || themes[0];
     const isBreak = mode === 'pomodoro' && (pomodoroStatus === 'shortBreak' || pomodoroStatus === 'longBreak');
-    
-    // Dynamic background class based on theme and break status
     const backgroundClass = isBreak ? theme.breakBg : theme.bg;
-    // Dynamic text color for light theme
     const textClass = theme.class === 'theme-light' ? 'text-slate-900' : 'text-white';
-    // Dynamic input/card colors
     const cardBgClass = theme.cardBg;
     const inputBgClass = theme.inputBg;
     const textMutedClass = theme.class === 'theme-light' ? 'text-slate-500' : 'text-slate-400';
@@ -747,19 +767,38 @@ export default function App() {
     const textSecondaryClass = theme.class === 'theme-light' ? 'text-slate-600' : 'text-slate-300';
     const borderColorClass = theme.class === 'theme-light' ? 'border-slate-300' : 'border-slate-700';
 
+    // Filtered sessions for search
+    const filteredSessions = useMemo(() => {
+        const lowerCaseQuery = searchQuery.toLowerCase();
+
+        return sessions.filter(session => {
+            // Text Search Filter
+            const nameMatch = (session.name || '').toLowerCase().includes(lowerCaseQuery);
+            const subjectMatch = (session.subject || '').toLowerCase().includes(lowerCaseQuery);
+            const textMatch = !searchQuery || nameMatch || subjectMatch;
+
+            // Focus Level Filter
+            // Use 'high' as default for old sessions without a focusLevel
+            const sessionFocus = session.focusLevel || 'high'; 
+            const focusMatch = focusFilter === 'all' || sessionFocus === focusFilter;
+
+            return textMatch && focusMatch;
+        });
+    }, [sessions, searchQuery, focusFilter]); // Add focusFilter to dependency array
+
 
     // Handlers for editing a session
     const handleEditClick = (session) => {
         setEditingSessionId(session.id);
         setEditingName(session.name);
         setEditingSubject(session.subject);
-        setEditingFocusLevel(session.focusLevel || 'high'); // Set editing focus level
+        setEditingFocusLevel(session.focusLevel || 'high');
     };
     const handleCancelEdit = () => {
         setEditingSessionId(null);
         setEditingName('');
         setEditingSubject('');
-        setEditingFocusLevel('high'); // Reset editing focus level
+        setEditingFocusLevel('high');
     };
     const handleUpdateSession = async () => {
         if (!editingSessionId) return;
@@ -773,9 +812,8 @@ export default function App() {
             await updateDoc(docRef, {
                 name: editingName,
                 subject: editingSubject,
-                focusLevel: editingFocusLevel // Update focus level
+                focusLevel: editingFocusLevel
             });
-            // Reset editing state after successful update
             handleCancelEdit();
         } catch (e) {
             console.error("Error updating document: ", e);
@@ -799,6 +837,13 @@ export default function App() {
         <div className={`min-h-screen ${backgroundClass} ${textClass} flex flex-col items-center justify-center font-sans p-4 relative overflow-hidden transition-colors duration-1000 ease-in-out`}>
             {sessionToRate && <FocusRatingModal onRate={handleSessionRated} />}
             {isThemeModalOpen && <ThemeModal currentTheme={currentTheme} setTheme={setCurrentTheme} onClose={toggleThemeModal} />}
+            {sessionToDelete && (
+                <ConfirmDeleteModal
+                    sessionName={sessions.find(s => s.id === sessionToDelete)?.name || 'this session'}
+                    onCancel={() => setSessionToDelete(null)}
+                    onConfirm={handleConfirmDelete}
+                />
+            )}
             
             <div className="absolute inset-0 z-0 opacity-5" style={{
                 backgroundImage: 'linear-gradient(45deg, #4f46e5 25%, transparent 25%), linear-gradient(-45deg, #4f46e5 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #4f46e5 75%), linear-gradient(-45deg, transparent 75%, #4f46e5 75%)',
@@ -818,11 +863,9 @@ export default function App() {
                         <button onClick={() => handleModeChange('pomodoro')} className={`px-4 py-2 rounded-md text-sm font-medium transition-colors w-1/2 ${mode === 'pomodoro' ? 'bg-indigo-600 text-white' : `${textSecondaryClass} hover:bg-slate-600/50'}`}`}>Pomodoro</button>
                     </div>
                     
-                    {/* Theme Button */}
                     <button onClick={toggleThemeModal} className={`${textMutedClass} hover:${textHeaderClass} transition-colors ml-3`} aria-label="Change theme">
                         <ThemeIcon />
                     </button>
-                    {/* Fullscreen Button */}
                     <button onClick={toggleFullScreen} className={`${textMutedClass} hover:${textHeaderClass} transition-colors ml-3`} aria-label="Toggle fullscreen">
                         {isFullScreen ? <ExitFullScreenIcon /> : <FullScreenIcon />}
                     </button>
@@ -863,7 +906,7 @@ export default function App() {
                     <button 
                         onClick={handleStartStop} 
                         className={`w-20 h-20 rounded-full flex items-center justify-center text-white transition-all duration-300 ease-in-out shadow-lg focus:outline-none focus:ring-4 focus:ring-opacity-50 ${isActive ? 'bg-yellow-500 hover:bg-yellow-600 focus:ring-yellow-400' : 'bg-green-500 hover:bg-green-600 focus:ring-green-400'}`}
-                        disabled={isBreak && mode === 'pomodoro'} // Disable start/stop during breaks
+                        disabled={isBreak && mode === 'pomodoro'} 
                     >
                         {isActive ? <PauseIcon /> : <PlayIcon />}
                     </button>
@@ -879,8 +922,47 @@ export default function App() {
             {sessions.length > 0 && (
                 <div className={`w-full max-w-md mx-auto ${cardBgClass} backdrop-blur-sm rounded-2xl shadow-2xl p-6 md:p-8 z-10 mt-8 ${borderColorClass} border`}>
                     <h2 className={`text-2xl font-bold ${textHeaderClass} mb-4 text-center`}>Session History</h2>
+                    
+                    {/* Search Bar */}
+                    <div className="relative mb-4">
+                        <input
+                            type="text"
+                            placeholder="Find a session by name or subject..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className={`w-full ${inputBgClass} ${borderColorClass} border rounded-lg p-3 pl-10 ${textPrimaryClass} placeholder-${textMutedClass} focus:ring-2 focus:ring-indigo-500 focus:outline-none`}
+                        />
+                        <div className={`absolute left-3 top-1/2 -translate-y-1/2 ${textMutedClass}`}>
+                            <SearchIcon />
+                        </div>
+                    </div>
+
+                    {/* --- NEW --- Focus Filter Buttons */}
+                    <div className="flex justify-center gap-2 mb-4">
+                        <button
+                            onClick={() => setFocusFilter('all')}
+                            className={`px-3 py-1 rounded-full text-sm font-semibold transition-colors ${focusFilter === 'all' ? 'bg-indigo-600 text-white' : `bg-slate-700 ${textSecondaryClass} hover:bg-slate-600`}`}
+                        >
+                            All
+                        </button>
+                        <button
+                            onClick={() => setFocusFilter('high')}
+                            className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm font-semibold transition-colors ${focusFilter === 'high' ? 'bg-emerald-600 text-white' : `bg-slate-700 ${textSecondaryClass} hover:bg-slate-600`}`}
+                        >
+                            <HighFocusIcon /> High Focus
+                        </button>
+                        <button
+                            onClick={() => setFocusFilter('low')}
+                            className={`flex items-center gap-1 px-3 py-1 rounded-full text-sm font-semibold transition-colors ${focusFilter === 'low' ? 'bg-amber-600 text-white' : `bg-slate-700 ${textSecondaryClass} hover:bg-slate-600`}`}
+                        >
+                            <LowFocusIcon /> Low Focus
+                        </button>
+                    </div>
+
+
                     <ul className="space-y-3 text-left max-h-72 overflow-y-auto pr-2">
-                        {sessions.map(session => {
+                        {/* Map over filteredSessions */}
+                        {filteredSessions.map(session => {
                             const isEditing = editingSessionId === session.id;
                             const subjectColor = getSubjectColor(isEditing ? editingSubject : session.subject);
                             const focusColor = getFocusColor(isEditing ? editingFocusLevel : session.focusLevel);
@@ -904,7 +986,6 @@ export default function App() {
                                                 placeholder="General"
                                                 className={`w-full bg-slate-800 ${borderColorClass} border rounded-md p-2 ${textPrimaryClass} text-sm focus:ring-1 focus:ring-indigo-500 focus:outline-none`}
                                             />
-                                            {/* Focus Level Toggle for Editing */}
                                             <div className="flex gap-2">
                                                 <button
                                                     onClick={() => setEditingFocusLevel('high')}
@@ -937,20 +1018,23 @@ export default function App() {
                                                             {session.subject}
                                                         </span>
                                                     )}
-                                                    {/* Display Focus Level Tag */}
                                                     <span className={`flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${focusColor.bg} ${focusColor.text}`}>
                                                         {focusColor.icon}
                                                         {session.focusLevel === 'low' ? 'Low Focus' : 'High Focus'}
                                                     </span>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-3 flex-shrink-0">
+                                            <div className="flex items-center gap-2 flex-shrink-0">
                                                 <div className="flex-shrink-0 text-right">
                                                     <span className={`font-mono text-lg ${theme.class === 'theme-light' ? 'text-indigo-600' : 'text-indigo-300'} bg-slate-700 px-3 py-1 rounded`}>
                                                         {formatTime(session.duration)}
                                                     </span>
                                                     <div className={`${textMutedClass} text-xs mt-1`}>{new Date(session.date).toLocaleDateString()}</div>
                                                 </div>
+                                                {/* Delete Button */}
+                                                <button onClick={() => setSessionToDelete(session.id)} className={`p-2 ${textMutedClass} hover:text-red-500 hover:bg-slate-700 rounded-md transition-colors`}>
+                                                    <DeleteIcon />
+                                                </button>
                                                 <button onClick={() => handleEditClick(session)} className={`p-2 ${textMutedClass} hover:${textHeaderClass} hover:bg-slate-700 rounded-md transition-colors`}>
                                                     <EditIcon />
                                                 </button>
@@ -964,7 +1048,6 @@ export default function App() {
                 </div>
             )}
             
-            {/* Music Widget rendered here */}
             {user && <MusicWidget themeClass={currentTheme} />}
             
             <audio ref={audioRef} src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" preload="auto"></audio>
