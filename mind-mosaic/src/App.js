@@ -87,6 +87,15 @@ const DeleteIcon = () => (
 );
 // --- END SVG Icons ---
 
+// --- NEW --- Alarm sound definitions
+const alarmSounds = [
+    { name: 'Alarm Clock', url: 'https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg' },
+    { name: 'Digital Watch', url: 'https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg' },
+    { name: 'Bell Timer', url: 'https://actions.google.com/sounds/v1/alarms/bell_timer.ogg' },
+    { name: 'Get Up', url: 'https://actions.google.com/sounds/v1/alarms/get_up.ogg' },
+    { name: 'Desk Bell', url: 'https://actions.google.com/sounds/v1/office/desk_bell.ogg' },
+];
+const DEFAULT_ALARM_URL = alarmSounds[0].url;
 
 // --- Modals ---
 const SettingsModal = ({ settings, setSettings, onClose }) => {
@@ -99,7 +108,15 @@ const SettingsModal = ({ settings, setSettings, onClose }) => {
 
     const handleChange = (e) => {
         const { name, value } = e.target;
-        setLocalSettings(prev => ({ ...prev, [name]: parseInt(value, 10) || 0 }));
+        // --- MODIFIED --- Handle both string and number values
+        if (name === 'alarmSound') {
+            setLocalSettings(prev => ({ ...prev, [name]: value }));
+            // Play sound on change for preview
+            const audio = new Audio(value);
+            audio.play();
+        } else {
+            setLocalSettings(prev => ({ ...prev, [name]: parseInt(value, 10) || 0 }));
+        }
     };
 
     return (
@@ -118,6 +135,21 @@ const SettingsModal = ({ settings, setSettings, onClose }) => {
                     <div>
                         <label htmlFor="longBreak" className="block text-sm font-medium text-slate-300 mb-1">Long Break (minutes)</label>
                         <input type="number" id="longBreak" name="longBreak" value={localSettings.longBreak} onChange={handleChange} className="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"/>
+                    </div>
+                    {/* --- NEW --- Alarm Sound Selector */}
+                    <div>
+                        <label htmlFor="alarmSound" className="block text-sm font-medium text-slate-300 mb-1">Alarm Sound</label>
+                        <select
+                            id="alarmSound"
+                            name="alarmSound"
+                            value={localSettings.alarmSound}
+                            onChange={handleChange}
+                            className="w-full bg-slate-900 border border-slate-600 rounded-lg p-2 text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                        >
+                            {alarmSounds.map(sound => (
+                                <option key={sound.name} value={sound.url}>{sound.name}</option>
+                            ))}
+                        </select>
                     </div>
                 </div>
                 <div className="mt-8 flex justify-end space-x-3">
@@ -221,8 +253,6 @@ const ConfirmDeleteModal = ({ sessionName, onCancel, onConfirm }) => {
         </div>
     );
 };
-
-
 
 // Spotify Music Widget
 const MusicWidget = ({ themeClass }) => {
@@ -383,7 +413,13 @@ export default function App() {
     const [pomodoroStatus, setPomodoroStatus] = useState('work'); 
     const [pomodorosCompleted, setPomodorosCompleted] = useState(0);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-    const [pomodoroSettings, setPomodoroSettings] = useState({ work: 25, shortBreak: 5, longBreak: 15 });
+    // --- MODIFIED --- Added alarmSound to default settings
+    const [pomodoroSettings, setPomodoroSettings] = useState({ 
+        work: 25, 
+        shortBreak: 5, 
+        longBreak: 15, 
+        alarmSound: DEFAULT_ALARM_URL 
+    });
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
     const [sessionName, setSessionName] = useState('');
@@ -399,8 +435,7 @@ export default function App() {
     
     const [searchQuery, setSearchQuery] = useState('');
     const [sessionToDelete, setSessionToDelete] = useState(null);
-    // --- NEW --- State for focus filter
-    const [focusFilter, setFocusFilter] = useState('all'); // 'all', 'high', 'low'
+    const [focusFilter, setFocusFilter] = useState('all'); 
 
     // Refs for accurate timer logic
     const intervalRef = useRef(null);
@@ -582,7 +617,10 @@ export default function App() {
 
     // This function is now called by the interval when time runs out
     const handleCycleEnd = () => {
-        if (audioRef.current) audioRef.current.play();
+        if (audioRef.current) {
+            audioRef.current.src = pomodoroSettings.alarmSound; // Ensure correct sound
+            audioRef.current.play();
+        }
         setIsActive(false); 
 
         if (pomodoroStatus === 'work') {
@@ -780,13 +818,12 @@ export default function App() {
             const textMatch = !searchQuery || nameMatch || subjectMatch;
 
             // Focus Level Filter
-            // Use 'high' as default for old sessions without a focusLevel
             const sessionFocus = session.focusLevel || 'high'; 
             const focusMatch = focusFilter === 'all' || sessionFocus === focusFilter;
 
             return textMatch && focusMatch;
         });
-    }, [sessions, searchQuery, focusFilter]); // Add focusFilter to dependency array
+    }, [sessions, searchQuery, focusFilter]); 
 
 
     // Handlers for editing a session
@@ -939,7 +976,7 @@ export default function App() {
                         </div>
                     </div>
 
-                    {/* --- NEW --- Focus Filter Buttons */}
+                    {/* Focus Filter Buttons */}
                     <div className="flex justify-center gap-2 mb-4">
                         <button
                             onClick={() => setFocusFilter('all')}
@@ -1052,7 +1089,8 @@ export default function App() {
             
             {user && <MusicWidget themeClass={currentTheme} />}
             
-            <audio ref={audioRef} src="https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg" preload="auto"></audio>
+            {/* --- MODIFIED --- src is now dynamic based on settings */}
+            <audio ref={audioRef} src={pomodoroSettings.alarmSound} preload="auto"></audio>
         </div>
     );
 }
