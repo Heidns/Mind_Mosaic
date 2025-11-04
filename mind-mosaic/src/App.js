@@ -192,6 +192,8 @@ const MusicWidget = ({ themeClass }) => {
     const theme = themes.find(t => t.class === themeClass) || themes[0];
     const spotifyUrl = `https://open.spotify.com/embed/playlist/37i9dQZF1DX8wWHvPMMfNA?si=4PiOOduHRSCRxiDnCfNVTA&pi=oQPyrGIASJmkA`;
 
+
+    
     return (
         <div className="fixed bottom-4 right-4 z-20 w-full max-w-sm">
             <iframe 
