@@ -89,7 +89,7 @@ const DeleteIcon = () => (
 
 
 // --- Modals ---
-const SettingsModal = ({ settings, setSettings, onClose }) => {
+export const SettingsModal = ({ settings, setSettings, onClose }) => {
     const [localSettings, setLocalSettings] = useState(settings);
 
     const handleSave = () => {
@@ -129,7 +129,7 @@ const SettingsModal = ({ settings, setSettings, onClose }) => {
     );
 };
 
-const FocusRatingModal = ({ onRate }) => {
+export const FocusRatingModal = ({ onRate }) => {
     return (
         <div className="fixed inset-0 bg-black/60 z-30 flex items-center justify-center p-4">
             <div className="bg-slate-800 w-full max-w-sm rounded-2xl shadow-lg p-6 border border-slate-700 text-center">
@@ -155,7 +155,7 @@ const FocusRatingModal = ({ onRate }) => {
 };
 
 // Theme definitions
-const themes = [
+export const themes = [
     { name: 'Slate', class: 'theme-slate', bg: 'bg-slate-900', breakBg: 'bg-sky-900', cardBg: 'bg-slate-800/50', inputBg: 'bg-slate-900/70', spotifyTheme: '0' },
     { name: 'Ocean', class: 'theme-ocean', bg: 'bg-blue-900', breakBg: 'bg-cyan-900', cardBg: 'bg-blue-800/50', inputBg: 'bg-blue-900/70', spotifyTheme: '0' },
     { name: 'Forest', class: 'theme-forest', bg: 'bg-green-900', breakBg: 'bg-emerald-900', cardBg: 'bg-green-800/50', inputBg: 'bg-green-900/70', spotifyTheme: '0' },
@@ -163,7 +163,7 @@ const themes = [
 ];
 
 // Theme Modal Component
-const ThemeModal = ({ currentTheme, setTheme, onClose }) => {
+export const ThemeModal = ({ currentTheme, setTheme, onClose }) => {
     return (
         <div className="fixed inset-0 bg-black/60 z-20 flex items-center justify-center p-4">
             <div className="bg-slate-800 w-full max-w-md rounded-2xl shadow-lg p-6 border border-slate-700">
@@ -195,7 +195,7 @@ const ThemeModal = ({ currentTheme, setTheme, onClose }) => {
 };
 
 // Confirmation Modal for Deleting
-const ConfirmDeleteModal = ({ sessionName, onCancel, onConfirm }) => {
+export const ConfirmDeleteModal = ({ sessionName, onCancel, onConfirm }) => {
     return (
         <div className="fixed inset-0 bg-black/60 z-30 flex items-center justify-center p-4">
             <div className="bg-slate-800 w-full max-w-sm rounded-2xl shadow-lg p-6 border border-slate-700 text-center">
@@ -225,7 +225,7 @@ const ConfirmDeleteModal = ({ sessionName, onCancel, onConfirm }) => {
 
 
 // Spotify Music Widget
-const MusicWidget = ({ themeClass }) => {
+export const MusicWidget = ({ themeClass }) => {
     const theme = themes.find(t => t.class === themeClass) || themes[0];
     const spotifyUrl = `https://open.spotify.com/embed/playlist/37i9dQZF1DX8wWHvPMMfNA?si=4PiOOduHRSCRxiDnCfNVTA&pi=oQPyrGIASJmkA`;
 
@@ -248,7 +248,7 @@ const MusicWidget = ({ themeClass }) => {
 
 
 // Authentication Screen Component
-const AuthScreen = ({ onLogin }) => {
+export const AuthScreen = ({ onLogin }) => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [isLoginMode, setIsLoginMode] = useState(true);
@@ -909,6 +909,7 @@ export default function App() {
                         onClick={handleStartStop} 
                         className={`w-20 h-20 rounded-full flex items-center justify-center text-white transition-all duration-300 ease-in-out shadow-lg focus:outline-none focus:ring-4 focus:ring-opacity-50 ${isActive ? 'bg-yellow-500 hover:bg-yellow-600 focus:ring-yellow-400' : 'bg-green-500 hover:bg-green-600 focus:ring-green-400'}`}
                         disabled={isBreak && mode === 'pomodoro'} 
+                        aria-label={isActive ? "Pause timer" : "Start timer"}
                     >
                         {isActive ? <PauseIcon /> : <PlayIcon />}
                     </button>
