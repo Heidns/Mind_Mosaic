@@ -126,7 +126,7 @@ Run from inside `mind-mosaic/`:
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development server with hot reload |
-| `npm run build` | Production bundle into `build/` |
+| `npm run build` | Production bundle into `dist/` |
 | `npm run preview` | Serve the production build locally |
 | `npm test` | Run the test suite once |
 | `npm run test:watch` | Test runner in watch mode |
