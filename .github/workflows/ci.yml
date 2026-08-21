@@ -52,5 +52,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build
-          path: mind-mosaic/build
+          path: mind-mosaic/dist
           retention-days: 7

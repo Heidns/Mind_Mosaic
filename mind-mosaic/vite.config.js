@@ -37,7 +37,10 @@ export default defineConfig({
   ],
   server: { port: 3000, open: true },
   build: {
-    outDir: 'build',
+    // Vite's default. Kept as 'build' during the CRA migration, but every host that auto-detects
+    // Vite (Vercel, Netlify, Cloudflare Pages) looks for 'dist' — matching it means zero build
+    // overrides in their dashboards.
+    outDir: 'dist',
     sourcemap: true,
     rollupOptions: {
       output: {
