@@ -66,6 +66,7 @@ function Workspace({ auth, preferencesApi }) {
   const [openModal, setOpenModal] = useState(null); // 'settings' | 'theme' | 'upgrade' | null
   const [showAnalytics, setShowAnalytics] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [activeTaskId, setActiveTaskId] = useState(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
@@ -245,6 +246,8 @@ function Workspace({ auth, preferencesApi }) {
         setShowAnalytics((prev) => !prev);
       } else if (event.key.toLowerCase() === 't') {
         setShowTasks((prev) => !prev);
+      } else if (event.key.toLowerCase() === 'h') {
+        setShowHistory((prev) => !prev);
       }
     };
 
@@ -295,15 +298,16 @@ function Workspace({ auth, preferencesApi }) {
         )}
 
         {/*
-          Columns rather than one tall stack, so open panels use the horizontal space instead of
-          pushing each other below the fold. `flex-wrap` does the responsive work on its own: the
-          columns sit side by side while they fit and wrap to a single column when they don't, with
-          no breakpoint juggling. `items-start` keeps each column its natural height rather than
-          stretching the short ones.
+          A grid of uniform tracks rather than flex-wrap.
+
+          Wrapping mismatched widths (448 / 448 / 672) left the widest panel dropping onto its own
+          row where `justify-center` re-centred it independently of the row above — visibly ragged.
+          Equal `auto-fit` tracks make every panel line up in a real grid at any width, and the
+          browser picks the column count from the space available, so there are no breakpoints to
+          keep in sync as panels open and close.
         */}
-        <div className="flex w-full max-w-[1700px] flex-wrap items-start justify-center gap-6">
-          <div className="flex w-full max-w-md flex-col gap-6">
-            <TimerCard
+        <div className="grid w-full max-w-[1760px] grid-cols-[repeat(auto-fit,minmax(0,26rem))] items-start justify-center gap-6">
+          <TimerCard
           timer={timer}
           sessionName={sessionName}
           subjectTag={subjectTag}
@@ -319,10 +323,24 @@ function Workspace({ auth, preferencesApi }) {
           taskStats={taskStats}
           activeTask={activeTask}
           onClearActiveTask={() => handleSetActiveTask(null)}
-              isFullScreen={isFullScreen}
-              onToggleFullScreen={toggleFullScreen}
-            />
+            onToggleHistory={() => setShowHistory((prev) => !prev)}
+            showHistory={showHistory}
+            sessionCount={sessions.length}
+            isFullScreen={isFullScreen}
+            onToggleFullScreen={toggleFullScreen}
+          />
 
+          {showTasks && (
+            <TaskPanel
+              tasks={tasks}
+              loading={tasksLoading}
+              stats={taskStats}
+              activeTask={activeTask}
+              actions={{ ...taskActions, setActive: handleSetActiveTask }}
+            />
+          )}
+
+          {showHistory && (
             <SessionHistory
               sessions={sessions}
               loading={sessionsLoading}
@@ -332,23 +350,12 @@ function Workspace({ auth, preferencesApi }) {
               onEdit={sessionActions.edit}
               onDelete={setSessionToDelete}
             />
-          </div>
-
-          {showTasks && (
-            <div className="w-full max-w-md">
-              <TaskPanel
-                tasks={tasks}
-                loading={tasksLoading}
-                stats={taskStats}
-                activeTask={activeTask}
-                actions={{ ...taskActions, setActive: handleSetActiveTask }}
-              />
-            </div>
           )}
 
-          {/* Wider than the others: it holds a two-column chart grid that collapses gracefully. */}
+          {/* Spans two tracks where there is room: it holds a two-column chart grid that would be
+              cramped in a single 26rem column. */}
           {showAnalytics && (
-            <div className="w-full max-w-2xl">
+            <div className="lg:col-span-2">
               <Suspense
                 fallback={<p className={`text-sm ${theme.textMuted}`}>Loading analytics…</p>}
               >
@@ -367,6 +374,7 @@ function Workspace({ auth, preferencesApi }) {
             ['Space', 'start / pause'],
             ['S', 'save session'],
             ['T', 'tasks'],
+            ['H', 'history'],
             ['A', 'analytics'],
             ['Esc', 'close dialog'],
           ].map(([key, label]) => (

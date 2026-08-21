@@ -13,8 +13,49 @@ import {
   ExitFullScreenIcon,
   ChartIcon,
   TaskIcon,
+  HistoryIcon,
   CloseIcon,
 } from '../Icons';
+
+/**
+ * One side-panel toggle.
+ *
+ * The visible text is the accessible name, so tests and screen readers agree; the shortcut lives in
+ * the tooltip and the legend at the foot of the page rather than bloating the label.
+ */
+function PanelToggle({ icon, label, shortcut, badge, open, onClick }) {
+  const theme = useTheme();
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      title={`${open ? 'Hide' : 'Show'} ${label.toLowerCase()} (${shortcut})`}
+      className={`flex flex-col items-center justify-center gap-1 rounded-lg border py-2.5 text-xs font-semibold transition-colors ${
+        open
+          ? 'border-indigo-500 bg-indigo-600 text-white'
+          : `${theme.border} ${theme.textSecondary} ${theme.hoverSurface} ${theme.hoverText}`
+      }`}
+    >
+      <span className="relative">
+        {icon}
+        {badge > 0 && (
+          // aria-hidden so the count does not get glued onto the front of the button's name
+          // ("2Tasks"); it is announced properly by the sr-only text below instead.
+          <span
+            aria-hidden="true"
+            className="absolute -right-2.5 -top-1.5 rounded-full bg-indigo-500 px-1.5 text-[10px] font-bold text-white"
+          >
+            {badge > 99 ? '99+' : badge}
+          </span>
+        )}
+      </span>
+      {label}
+      {badge > 0 && <span className="sr-only-text">, {badge} outstanding</span>}
+    </button>
+  );
+}
 
 /** Circular progress ring behind the Pomodoro countdown. */
 function ProgressRing({ progress, isBreak }) {
@@ -64,6 +105,9 @@ export function TimerCard({
   showAnalytics,
   onToggleTasks,
   showTasks,
+  onToggleHistory,
+  showHistory,
+  sessionCount,
   taskStats,
   activeTask,
   onClearActiveTask,
@@ -316,41 +360,31 @@ export function TimerCard({
         It was previously a bare chart glyph among four unlabelled icons, which made the app's
         headline feature effectively undiscoverable.
       */}
-      <div className="mt-6 flex gap-2">
-        <button
-          type="button"
+      {/* Panel toggles. Every side panel opens from here, so none of them is a permanent fixture. */}
+      <div className="mt-6 grid grid-cols-3 gap-2">
+        <PanelToggle
+          icon={<TaskIcon />}
+          label="Tasks"
+          shortcut="T"
+          badge={taskStats?.remaining}
+          open={showTasks}
           onClick={onToggleTasks}
-          aria-expanded={showTasks}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-lg border py-2.5 text-sm font-semibold transition-colors ${theme.border} ${theme.textSecondary} ${theme.hoverSurface} ${theme.hoverText}`}
-        >
-          <TaskIcon />
-          {showTasks ? 'Hide tasks' : 'Tasks'}
-          {taskStats?.remaining > 0 && (
-            <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-              {taskStats.remaining}
-            </span>
-          )}
-          <kbd
-            className={`rounded px-1.5 py-0.5 text-[10px] font-normal ${theme.chip} ${theme.textMuted}`}
-          >
-            T
-          </kbd>
-        </button>
-
-        <button
-          type="button"
+        />
+        <PanelToggle
+          icon={<HistoryIcon />}
+          label="History"
+          shortcut="H"
+          badge={sessionCount}
+          open={showHistory}
+          onClick={onToggleHistory}
+        />
+        <PanelToggle
+          icon={<ChartIcon />}
+          label="Analytics"
+          shortcut="A"
+          open={showAnalytics}
           onClick={onToggleAnalytics}
-          aria-expanded={showAnalytics}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-lg border py-2.5 text-sm font-semibold transition-colors ${theme.border} ${theme.textSecondary} ${theme.hoverSurface} ${theme.hoverText}`}
-        >
-          <ChartIcon />
-          {showAnalytics ? 'Hide analytics' : 'Analytics'}
-          <kbd
-            className={`rounded px-1.5 py-0.5 text-[10px] font-normal ${theme.chip} ${theme.textMuted}`}
-          >
-            A
-          </kbd>
-        </button>
+        />
       </div>
     </section>
   );

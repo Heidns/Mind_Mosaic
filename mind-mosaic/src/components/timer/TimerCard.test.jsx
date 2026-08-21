@@ -54,6 +54,9 @@ function renderCard(timer, overrides = {}) {
     showAnalytics: false,
     onToggleTasks: vi.fn(),
     showTasks: false,
+    onToggleHistory: vi.fn(),
+    showHistory: false,
+    sessionCount: 0,
     taskStats: { total: 0, done: 0, remaining: 0, percent: 0, focusSeconds: 0 },
     activeTask: null,
     onClearActiveTask: vi.fn(),
@@ -128,9 +131,38 @@ describe('visible controls', () => {
     expect(screen.queryByText(/working on/i)).not.toBeInTheDocument();
   });
 
-  it('flips the analytics label when the dashboard is open', () => {
+  it('marks a panel toggle as expanded when its panel is open', () => {
     renderCard(buildTimer(createTimersState(settings)), { showAnalytics: true });
-    expect(screen.getByRole('button', { name: /hide analytics/i })).toBeInTheDocument();
+
+    // The label stays constant; open state is carried by aria-expanded rather than by relabelling,
+    // so the accessible name does not change under the user mid-interaction.
+    expect(screen.getByRole('button', { name: /^analytics/i })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: /^tasks/i })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
+
+  it('offers a history toggle so the panel is not a permanent fixture', async () => {
+    const props = renderCard(buildTimer(createTimersState(settings)), { sessionCount: 7 });
+
+    const button = screen.getByRole('button', { name: /^history/i });
+    expect(button).toHaveAccessibleName(/7 outstanding/i);
+
+    await userEvent.click(button);
+    expect(props.onToggleHistory).toHaveBeenCalled();
+  });
+
+  it('keeps a count badge out of the button name', () => {
+    renderCard(buildTimer(createTimersState(settings)), {
+      taskStats: { total: 5, done: 3, remaining: 2, percent: 60, focusSeconds: 0 },
+    });
+
+    // Regression guard: the badge used to be glued onto the front, giving "2Tasks".
+    expect(screen.getByRole('button', { name: /^tasks/i })).toBeInTheDocument();
   });
 
   it('gives every icon button a hover tooltip as well as an accessible name', () => {
