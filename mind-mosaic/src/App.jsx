@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ToastProvider, useToast } from './components/ToastProvider';
 import { useAuth } from './hooks/useAuth';
@@ -394,6 +395,7 @@ export default function App() {
   return (
     <ToastProvider>
       <Root />
+      <Analytics />
     </ToastProvider>
   );
 }
