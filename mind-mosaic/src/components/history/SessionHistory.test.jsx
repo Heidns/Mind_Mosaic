@@ -25,9 +25,13 @@ function renderHistory(props = {}) {
 beforeEach(() => resetFactoryCounter());
 
 describe('SessionHistory', () => {
-  it('renders nothing when there are no sessions', () => {
-    const { container } = renderHistory();
-    expect(container).toBeEmptyDOMElement();
+  it('explains what the panel is for when there are no sessions yet', () => {
+    // Rendering nothing at all read as a missing feature rather than an empty one.
+    renderHistory();
+    expect(screen.getByRole('region', { name: /session history/i })).toBeInTheDocument();
+    expect(screen.getByText(/finish a session and it lands here/i)).toBeInTheDocument();
+    // No search box or filters until there is something to search.
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
   it('shows a loading state', () => {
