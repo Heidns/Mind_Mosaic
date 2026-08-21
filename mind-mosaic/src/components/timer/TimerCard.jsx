@@ -1,6 +1,6 @@
 import { useTheme } from '../../context/ThemeContext';
 import { formatTime } from '../../utils/formatTime';
-import { MODES, PHASE_LABELS } from '../../hooks/timerReducer';
+import { MODES, PHASE_LABELS, displaySeconds, elapsedMs } from '../../hooks/timerReducer';
 import {
   PlayIcon,
   PauseIcon,
@@ -64,7 +64,7 @@ export function TimerCard({
   onToggleFullScreen,
 }) {
   const theme = useTheme();
-  const { state, seconds, progress, isBreak, actions } = timer;
+  const { state, timers, now, seconds, progress, isBreak, actions } = timer;
   const isPomodoro = state.mode === MODES.POMODORO;
   const canSave = state.mode === MODES.TRACKER && seconds > 0;
 
@@ -81,16 +81,15 @@ export function TimerCard({
           Mind Mosaic
         </h1>
         <div className="flex items-center">
+          {/* title= as well as aria-label=: the label alone reaches screen readers but leaves a
+              sighted mouse user with an unexplained glyph and no tooltip. */}
           <button
             type="button"
-            onClick={onToggleAnalytics}
+            onClick={onOpenTheme}
             className={iconButton}
-            aria-label={showAnalytics ? 'Hide analytics' : 'Show analytics'}
-            aria-pressed={showAnalytics}
+            aria-label="Change theme"
+            title="Change theme"
           >
-            <ChartIcon />
-          </button>
-          <button type="button" onClick={onOpenTheme} className={iconButton} aria-label="Change theme">
             <ThemeIcon size={20} />
           </button>
           <button
@@ -98,6 +97,7 @@ export function TimerCard({
             onClick={onToggleFullScreen}
             className={iconButton}
             aria-label={isFullScreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title={isFullScreen ? 'Exit fullscreen' : 'Enter fullscreen'}
           >
             {isFullScreen ? <ExitFullScreenIcon size={20} /> : <FullScreenIcon size={20} />}
           </button>
@@ -106,13 +106,18 @@ export function TimerCard({
             onClick={onOpenSettings}
             className={iconButton}
             aria-label="Timer settings"
+            title="Timer settings — durations, alarm, notifications"
           >
             <SettingsIcon size={20} />
           </button>
         </div>
       </div>
 
-      {/* Mode switcher */}
+      {/*
+        Mode switcher. Each tab shows whether that timer is running, because the two are
+        independent and switching between them neither stops nor resets either one — a running
+        stopwatch you can't see would otherwise be invisible.
+      */}
       <div
         role="tablist"
         aria-label="Timer mode"
@@ -123,6 +128,10 @@ export function TimerCard({
           { id: MODES.POMODORO, label: 'Pomodoro' },
         ].map((tab) => {
           const selected = state.mode === tab.id;
+          const tabTimer = timers[tab.id];
+          const tabSeconds = displaySeconds(tabTimer, now);
+          const idle = !tabTimer.running && elapsedMs(tabTimer, now) === 0;
+
           return (
             <button
               key={tab.id}
@@ -130,11 +139,25 @@ export function TimerCard({
               role="tab"
               aria-selected={selected}
               onClick={() => actions.setMode(tab.id)}
-              className={`w-1/2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+              className={`flex w-1/2 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
                 selected ? 'bg-indigo-600 text-white' : `${theme.textSecondary} ${theme.hoverSurface}`
               }`}
             >
+              {tabTimer.running && (
+                <span
+                  className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-green-400"
+                  aria-hidden="true"
+                />
+              )}
               {tab.label}
+              {!selected && !idle && (
+                <span className="font-mono text-xs tabular-nums opacity-70">
+                  {formatTime(tabSeconds)}
+                </span>
+              )}
+              {!selected && tabTimer.running && (
+                <span className="sr-only-text">(running in the background)</span>
+              )}
             </button>
           );
         })}
@@ -187,9 +210,10 @@ export function TimerCard({
         {isPomodoro && (
           <button
             type="button"
-            onClick={actions.resetPhase}
+            onClick={() => actions.resetPhase()}
             className={`${iconButton} h-12 w-12`}
             aria-label="Restart this phase"
+            title="Restart this phase"
           >
             <ResetIcon />
           </button>
@@ -197,13 +221,14 @@ export function TimerCard({
 
         <button
           type="button"
-          onClick={actions.toggle}
+          onClick={() => actions.toggle()}
           className={`flex h-20 w-20 items-center justify-center rounded-full text-white shadow-lg transition-all focus:outline-none focus:ring-4 focus:ring-opacity-50 ${
             state.running
               ? 'bg-yellow-500 hover:bg-yellow-600 focus:ring-yellow-400'
               : 'bg-green-500 hover:bg-green-600 focus:ring-green-400'
           }`}
           aria-label={state.running ? 'Pause timer' : 'Start timer'}
+          title={`${state.running ? 'Pause' : 'Start'} (Space)`}
         >
           {state.running ? <PauseIcon /> : <PlayIcon />}
         </button>
@@ -214,6 +239,7 @@ export function TimerCard({
             onClick={onSave}
             disabled={!canSave}
             className="flex h-14 items-center gap-2 rounded-lg bg-indigo-600 px-5 font-semibold text-white transition-colors hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+            title="Finish and save this session (S)"
           >
             <FlagIcon />
             Finish &amp; Save
@@ -226,6 +252,7 @@ export function TimerCard({
             onClick={actions.skip}
             className={`${iconButton} h-12 w-12`}
             aria-label={isBreak ? 'Skip break' : 'Skip to break'}
+            title={isBreak ? 'Skip break' : 'Skip to break'}
           >
             <SkipIcon />
           </button>
@@ -244,6 +271,24 @@ export function TimerCard({
           Start the timer, then save when you&apos;re done. Untitled sessions are fine.
         </p>
       )}
+
+      {/*
+        Analytics gets a labelled control of its own rather than a seat in the icon row above.
+        It was previously a bare chart glyph among four unlabelled icons, which made the app's
+        headline feature effectively undiscoverable.
+      */}
+      <button
+        type="button"
+        onClick={onToggleAnalytics}
+        aria-expanded={showAnalytics}
+        className={`mt-6 flex w-full items-center justify-center gap-2 rounded-lg border py-2.5 text-sm font-semibold transition-colors ${theme.border} ${theme.textSecondary} ${theme.hoverSurface} ${theme.hoverText}`}
+      >
+        <ChartIcon />
+        {showAnalytics ? 'Hide analytics' : 'View analytics'}
+        <kbd className={`ml-1 rounded px-1.5 py-0.5 text-[10px] font-normal ${theme.chip} ${theme.textMuted}`}>
+          A
+        </kbd>
+      </button>
     </section>
   );
 }

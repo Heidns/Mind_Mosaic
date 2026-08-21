@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   MODES,
   PHASES,
+  activeTimer,
+  anyRunning,
   createInitialState,
+  createTimersState,
   displaySeconds,
   elapsedMs,
   isBreakPhase,
@@ -12,6 +15,7 @@ import {
   progress,
   remainingMs,
   timerReducer,
+  timersReducer,
 } from './timerReducer';
 
 const settings = { work: 25, shortBreak: 5, longBreak: 15, longBreakInterval: 4 };
@@ -206,21 +210,119 @@ describe('settings changes', () => {
   });
 });
 
-describe('mode switching', () => {
-  it('starts fresh when the mode actually changes', () => {
-    let state = createInitialState(MODES.POMODORO, settings);
-    state = { ...state, completedPomodoros: 3, accumulatedMs: 9_999, running: true };
-    state = timerReducer(state, { type: 'SET_MODE', mode: MODES.TRACKER, settings });
+describe('mode switching preserves both timers', () => {
+  it('switching modes does not stop or reset a running tracker', () => {
+    let state = createTimersState(settings);
+    state = timersReducer(state, { type: 'START', now: T0 });
 
-    expect(state.mode).toBe(MODES.TRACKER);
-    expect(state.completedPomodoros).toBe(0);
-    expect(state.accumulatedMs).toBe(0);
-    expect(state.running).toBe(false);
+    // Look at Pomodoro for two minutes, then come back.
+    state = timersReducer(state, { type: 'SET_MODE', mode: MODES.POMODORO });
+    state = timersReducer(state, { type: 'SET_MODE', mode: MODES.TRACKER });
+
+    const tracker = state[MODES.TRACKER];
+    expect(tracker.running).toBe(true);
+    expect(tracker.startedAt).toBe(T0);
+    // The stopwatch kept counting across the detour rather than resetting to zero.
+    expect(elapsedMs(tracker, T0 + 120_000)).toBe(120_000);
   });
 
-  it('is a no-op when the mode is unchanged, preserving progress', () => {
-    const state = { ...createInitialState(MODES.POMODORO, settings), completedPomodoros: 3 };
-    expect(timerReducer(state, { type: 'SET_MODE', mode: MODES.POMODORO, settings })).toBe(state);
+  it('switching modes does not reset an in-progress Pomodoro phase', () => {
+    let state = createTimersState(settings, MODES.POMODORO);
+    state = timersReducer(state, { type: 'START', now: T0 });
+
+    state = timersReducer(state, { type: 'SET_MODE', mode: MODES.TRACKER });
+    state = timersReducer(state, { type: 'SET_MODE', mode: MODES.POMODORO });
+
+    const pomodoro = state[MODES.POMODORO];
+    expect(pomodoro.running).toBe(true);
+    expect(remainingMs(pomodoro, T0 + 5 * MIN)).toBe(20 * MIN);
+  });
+
+  it('preserves the completed-Pomodoro count across a mode switch', () => {
+    let state = createTimersState(settings, MODES.POMODORO);
+    for (let i = 0; i < 3; i += 1) {
+      state = timersReducer(state, { type: 'ADVANCE', now: T0, settings });
+    }
+    expect(state[MODES.POMODORO].completedPomodoros).toBe(2);
+
+    state = timersReducer(state, { type: 'SET_MODE', mode: MODES.TRACKER });
+    state = timersReducer(state, { type: 'SET_MODE', mode: MODES.POMODORO });
+
+    expect(state[MODES.POMODORO].completedPomodoros).toBe(2);
+  });
+
+  it('keeps both timers running at once', () => {
+    let state = createTimersState(settings);
+    state = timersReducer(state, { type: 'START', now: T0 }); // tracker
+    state = timersReducer(state, { type: 'SET_MODE', mode: MODES.POMODORO });
+    state = timersReducer(state, { type: 'START', now: T0 + 1_000 }); // pomodoro
+
+    expect(anyRunning(state)).toBe(true);
+    expect(state[MODES.TRACKER].running).toBe(true);
+    expect(state[MODES.POMODORO].running).toBe(true);
+  });
+
+  it('applies an untargeted action to the visible mode only', () => {
+    let state = createTimersState(settings);
+    state = timersReducer(state, { type: 'START', now: T0 });
+
+    expect(state[MODES.TRACKER].running).toBe(true);
+    expect(state[MODES.POMODORO].running).toBe(false);
+  });
+
+  it('can target the hidden mode explicitly', () => {
+    let state = createTimersState(settings); // showing tracker
+    state = timersReducer(state, { type: 'START', now: T0, mode: MODES.POMODORO });
+
+    expect(state[MODES.POMODORO].running).toBe(true);
+    expect(state[MODES.TRACKER].running).toBe(false);
+    expect(state.mode).toBe(MODES.TRACKER);
+  });
+
+  it('is a no-op when the mode is unchanged', () => {
+    const state = createTimersState(settings);
+    expect(timersReducer(state, { type: 'SET_MODE', mode: MODES.TRACKER })).toBe(state);
+  });
+
+  it('preserves referential equality when a delegated action changes nothing', () => {
+    const state = createTimersState(settings);
+    // PAUSE on an already-paused timer is a no-op, so React can skip the re-render.
+    expect(timersReducer(state, { type: 'PAUSE', now: T0 })).toBe(state);
+  });
+
+  it('re-targets both timers when durations change', () => {
+    let state = createTimersState(settings);
+    state = timersReducer(state, {
+      type: 'SYNC_SETTINGS',
+      settings: { ...settings, work: 50 },
+    });
+    expect(state[MODES.POMODORO].targetMs).toBe(50 * MIN);
+  });
+
+  it('advances the Pomodoro cycle while the Tracker is on screen', () => {
+    let state = createTimersState(settings); // showing tracker
+    state = timersReducer(state, {
+      type: 'ADVANCE',
+      now: T0,
+      settings,
+      mode: MODES.POMODORO,
+      autoStart: true,
+    });
+
+    expect(state[MODES.POMODORO].phase).toBe(PHASES.SHORT_BREAK);
+    expect(state[MODES.POMODORO].running).toBe(true);
+    expect(state.mode).toBe(MODES.TRACKER); // the view did not jump
+  });
+
+  it('reports which timer is active', () => {
+    let state = createTimersState(settings);
+    expect(activeTimer(state).mode).toBe(MODES.TRACKER);
+    state = timersReducer(state, { type: 'SET_MODE', mode: MODES.POMODORO });
+    expect(activeTimer(state).mode).toBe(MODES.POMODORO);
+  });
+
+  it('anyRunning is false when both are idle', () => {
+    expect(anyRunning(createTimersState(settings))).toBe(false);
   });
 });
 
