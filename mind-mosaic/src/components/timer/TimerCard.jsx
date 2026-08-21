@@ -193,8 +193,17 @@ export function TimerCard({
         <p className={`mb-4 font-semibold ${theme.accentStrong}`}>{PHASE_LABELS[state.phase]}</p>
       )}
 
-      {/* Clock */}
-      <div className="relative mx-auto mb-8 flex aspect-square max-w-[300px] items-center justify-center">
+      {/*
+        Clock. The square aspect ratio exists only to give the progress ring room, so it is applied
+        only when the ring is actually rendered — Tracker mode was reserving a 300px-tall box for a
+        single line of text, leaving a large dead gap above and below the digits and pushing the
+        controls below the fold.
+      */}
+      <div
+        className={`relative mx-auto flex items-center justify-center ${
+          isPomodoro ? 'mb-6 aspect-square w-full max-w-[260px]' : 'mb-6 py-4'
+        }`}
+      >
         {isPomodoro && <ProgressRing progress={progress} isBreak={isBreak} />}
         <div
           role="timer"
