@@ -12,13 +12,6 @@ import { AuthScreen } from './components/auth/AuthScreen';
 import { TimerCard } from './components/timer/TimerCard';
 import { SessionHistory } from './components/history/SessionHistory';
 import { TaskPanel } from './components/tasks/TaskPanel';
-// The dashboard pulls in the whole charting library and sits behind a toggle most sessions never
-// touch — loading it on demand keeps it out of the initial bundle.
-const AnalyticsDashboard = lazy(() =>
-  import('./components/analytics/AnalyticsDashboard').then((m) => ({
-    default: m.AnalyticsDashboard,
-  }))
-);
 import { GuestBanner } from './components/GuestBanner';
 import { MusicWidget } from './components/MusicWidget';
 import { SettingsModal } from './components/modals/SettingsModal';
@@ -28,6 +21,14 @@ import { ConfirmDeleteModal } from './components/modals/ConfirmDeleteModal';
 import { UpgradeAccountModal } from './components/modals/UpgradeAccountModal';
 import { playAlarm, primeAudio } from './utils/alarm';
 import { loadGuestSessions } from './services/guestStore';
+
+// The dashboard pulls in the whole charting library and sits behind a toggle most sessions never
+// touch — loading it on demand keeps it out of the initial bundle.
+const AnalyticsDashboard = lazy(() =>
+  import('./components/analytics/AnalyticsDashboard').then((m) => ({
+    default: m.AnalyticsDashboard,
+  }))
+);
 
 /**
  * The workspace, for a signed-in (or guest) user.
