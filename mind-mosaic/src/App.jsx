@@ -111,7 +111,9 @@ function Workspace({ auth, preferencesApi }) {
   const handleSaveTracker = useCallback(() => {
     const elapsed = timerRef.current.elapsedSeconds;
     if (elapsed <= 0) return;
-    timerRef.current.actions.pause();
+    // Target Tracker explicitly: the two timers are independent, so an untargeted action would
+    // apply to whichever mode happens to be on screen.
+    timerRef.current.actions.pause(MODES.TRACKER);
     setPendingSession({
       id: Date.now(),
       duration: elapsed,
@@ -135,9 +137,10 @@ function Workspace({ auth, preferencesApi }) {
       setSubjectTag('');
 
       if (session.type === 'Pomodoro') {
+        // advance() always targets Pomodoro — a phase can end while the Tracker is on screen.
         timerRef.current.actions.advance({ autoStart: true });
       } else {
-        timerRef.current.actions.clear();
+        timerRef.current.actions.clear(MODES.TRACKER);
       }
     },
     [pendingSession, sessionActions]
@@ -289,6 +292,26 @@ function Workspace({ auth, preferencesApi }) {
           onEdit={sessionActions.edit}
           onDelete={setSessionToDelete}
         />
+
+        {/* Shortcuts existed but were documented only in the README, so nothing in the app hinted
+            they were there. */}
+        <p
+          className={`mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs ${theme.textMuted}`}
+        >
+          {[
+            ['Space', 'start / pause'],
+            ['S', 'save session'],
+            ['A', 'analytics'],
+            ['Esc', 'close dialog'],
+          ].map(([key, label]) => (
+            <span key={key} className="flex items-center gap-1.5">
+              <kbd className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${theme.chip}`}>
+                {key}
+              </kbd>
+              {label}
+            </span>
+          ))}
+        </p>
       </main>
 
       {openModal === 'settings' && (

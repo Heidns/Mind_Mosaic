@@ -1,36 +1,41 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useTicker } from './useTicker';
 import {
   MODES,
   PHASES,
-  createInitialState,
+  activeTimer,
+  anyRunning,
+  createTimersState,
   displaySeconds,
   elapsedMs,
   isBreakPhase,
   isPhaseComplete,
   nextPhase,
   progress,
-  timerReducer,
+  timersReducer,
 } from './timerReducer';
 
 /**
  * Timer hook: binds the pure state machine in timerReducer.js to a heartbeat and to phase-end
  * side effects.
  *
- * `onPhaseEnd` is called with `{ phase, elapsedSeconds, wasWork }` when a Pomodoro phase runs out.
- * Note that `elapsedSeconds` is measured, not assumed — the previous implementation always logged
- * the full configured work duration regardless of pauses or mid-phase settings changes, which
- * corrupted the very field the analytics features depend on.
+ * Tracker and Pomodoro run as two independent timers. Switching modes changes only which one is
+ * displayed — neither is reset and neither is stopped — so a running stopwatch survives a look at
+ * the Pomodoro tab and vice versa.
+ *
+ * `onPhaseEnd` is called with `{ phase, elapsedSeconds, wasWork }` when a Pomodoro phase runs out,
+ * and fires whether or not Pomodoro is the mode on screen: a completed session should not be lost
+ * because the user happened to be looking at the other tab. `elapsedSeconds` is measured rather
+ * than assumed — the original implementation always logged the full configured work duration
+ * regardless of pauses, which corrupted the field the analytics depend on.
  */
 export function useTimer({ settings, onPhaseEnd }) {
-  const [state, dispatch] = useReducer(timerReducer, MODES.TRACKER, (mode) =>
-    createInitialState(mode, settings)
-  );
+  const [timers, dispatch] = useReducer(timersReducer, settings, createTimersState);
 
   // Re-rendered once per tick so the displayed value tracks wall-clock time.
   const [now, setNow] = useState(() => Date.now());
 
-  // Guards against a phase firing its completion callback more than once if several ticks land
+  // Guards against a phase firing its completion callback more than once when several ticks land
   // after the deadline before the state transition commits.
   const completionGuard = useRef(null);
 
@@ -42,65 +47,79 @@ export function useTimer({ settings, onPhaseEnd }) {
 
   const tick = useCallback((currentNow) => setNow(currentNow), []);
 
-  // Keep the timer ticking while running; when idle, one render is enough.
-  useTicker(state.running, tick);
+  // Tick while EITHER timer is running, not just the visible one.
+  useTicker(anyRunning(timers), tick);
 
-  // Re-target the phase when durations change while paused.
+  // Re-target phases when durations change while paused.
   useEffect(() => {
     dispatch({ type: 'SYNC_SETTINGS', settings });
   }, [settings]);
 
-  // Phase completion.
+  // Pomodoro phase completion — watched independently of the displayed mode.
   useEffect(() => {
-    if (!state.running || !isPhaseComplete(state, now)) return;
+    const pomodoro = timers[MODES.POMODORO];
+    if (!pomodoro.running || !isPhaseComplete(pomodoro, now)) return;
 
-    const key = `${state.phase}:${state.startedAt}`;
+    const key = `${pomodoro.phase}:${pomodoro.startedAt}`;
     if (completionGuard.current === key) return;
     completionGuard.current = key;
 
-    const wasWork = !isBreakPhase(state.phase);
-    // Cap at the phase target: a tick arriving late (a throttled background tab) would otherwise
-    // report more elapsed time than the phase actually allowed.
-    const measured = Math.min(elapsedMs(state, now), state.targetMs);
+    const wasWork = !isBreakPhase(pomodoro.phase);
+    // Cap at the phase target: a tick arriving late from a throttled background tab would
+    // otherwise report more elapsed time than the phase actually allowed.
+    const measured = Math.min(elapsedMs(pomodoro, now), pomodoro.targetMs);
 
     onPhaseEndRef.current?.({
-      phase: state.phase,
+      phase: pomodoro.phase,
       elapsedSeconds: Math.round(measured / 1000),
       wasWork,
     });
-  }, [state, now]);
+  }, [timers, now]);
 
-  const start = useCallback(() => dispatch({ type: 'START', now: Date.now() }), []);
-  const pause = useCallback(() => dispatch({ type: 'PAUSE', now: Date.now() }), []);
-  const toggle = useCallback(() => dispatch({ type: 'TOGGLE', now: Date.now() }), []);
-
-  const setMode = useCallback((mode) => {
-    completionGuard.current = null;
-    dispatch({ type: 'SET_MODE', mode, settings: settingsRef.current });
+  /** Build an action creator that targets a specific mode, or the visible one by default. */
+  const send = useCallback((type, extra = {}) => {
+    dispatch({ type, now: Date.now(), settings: settingsRef.current, ...extra });
   }, []);
 
-  const clear = useCallback(() => {
-    completionGuard.current = null;
-    dispatch({ type: 'CLEAR' });
-  }, []);
+  const start = useCallback((mode) => send('START', { mode }), [send]);
+  const pause = useCallback((mode) => send('PAUSE', { mode }), [send]);
+  const toggle = useCallback((mode) => send('TOGGLE', { mode }), [send]);
 
-  const resetPhase = useCallback(() => {
-    completionGuard.current = null;
-    dispatch({ type: 'RESET_PHASE', settings: settingsRef.current });
-  }, []);
+  /** Switch which timer is on screen. Neither timer is reset or stopped. */
+  const setMode = useCallback((mode) => dispatch({ type: 'SET_MODE', mode }), []);
 
-  /** Move to the next phase. `autoStart` continues immediately, as a Pomodoro cycle should. */
-  const advance = useCallback((options = {}) => {
-    completionGuard.current = null;
-    dispatch({
-      type: 'ADVANCE',
-      now: Date.now(),
-      settings: settingsRef.current,
-      autoStart: options.autoStart ?? true,
-      phase: options.phase,
-      countCompletion: options.countCompletion,
-    });
-  }, []);
+  const clear = useCallback(
+    (mode) => {
+      completionGuard.current = null;
+      send('CLEAR', { mode });
+    },
+    [send]
+  );
+
+  const resetPhase = useCallback(
+    (mode) => {
+      completionGuard.current = null;
+      send('RESET_PHASE', { mode });
+    },
+    [send]
+  );
+
+  /**
+   * Move the Pomodoro cycle to its next phase. Always targets Pomodoro, since it is called after a
+   * Pomodoro phase ends — which can happen while the Tracker is on screen.
+   */
+  const advance = useCallback(
+    (options = {}) => {
+      completionGuard.current = null;
+      send('ADVANCE', {
+        mode: MODES.POMODORO,
+        autoStart: options.autoStart ?? true,
+        phase: options.phase,
+        countCompletion: options.countCompletion,
+      });
+    },
+    [send]
+  );
 
   /**
    * Skip the current phase without counting it as completed.
@@ -110,23 +129,32 @@ export function useTimer({ settings, onPhaseEnd }) {
    */
   const skip = useCallback(() => {
     completionGuard.current = null;
-    dispatch({
-      type: 'ADVANCE',
-      now: Date.now(),
-      settings: settingsRef.current,
-      autoStart: false,
-      countCompletion: false,
-    });
-  }, []);
+    send('ADVANCE', { mode: MODES.POMODORO, autoStart: false, countCompletion: false });
+  }, [send]);
+
+  const active = activeTimer(timers);
+
+  /** Whether the mode NOT on screen is still counting — the UI badges this so it isn't a surprise. */
+  const background = useMemo(() => {
+    const other = timers[active.mode === MODES.TRACKER ? MODES.POMODORO : MODES.TRACKER];
+    return {
+      mode: other.mode,
+      running: other.running,
+      seconds: displaySeconds(other, now),
+      hasProgress: elapsedMs(other, now) > 0,
+    };
+  }, [timers, active.mode, now]);
 
   return {
-    state,
+    state: active,
+    timers,
     now,
-    seconds: displaySeconds(state, now),
-    elapsedSeconds: Math.round(elapsedMs(state, now) / 1000),
-    progress: progress(state, now),
-    isBreak: isBreakPhase(state.phase) && state.mode === MODES.POMODORO,
-    upcomingPhase: nextPhase(state, settings),
+    seconds: displaySeconds(active, now),
+    elapsedSeconds: Math.round(elapsedMs(active, now) / 1000),
+    progress: progress(active, now),
+    isBreak: isBreakPhase(active.phase) && active.mode === MODES.POMODORO,
+    upcomingPhase: nextPhase(timers[MODES.POMODORO], settings),
+    background,
     actions: { start, pause, toggle, setMode, clear, resetPhase, advance, skip },
   };
 }
