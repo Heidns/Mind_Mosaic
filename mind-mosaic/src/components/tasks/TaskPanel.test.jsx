@@ -190,11 +190,16 @@ describe('task actions', () => {
     expect(screen.getByText('Write the report')).toBeInTheDocument();
   });
 
-  it('deletes a task', async () => {
+  it('deletes a task, passing something the hook can resolve to a docId', async () => {
     const task = makeTask();
     const actions = renderPanel([task]);
+
     await userEvent.click(screen.getByRole('button', { name: /delete/i }));
+
+    // Asserting only that the callback fired is what let the delete bug through: the component
+    // and the hook were each fine in isolation but disagreed on the argument. Pin the shape.
     expect(actions.remove).toHaveBeenCalledWith(task);
+    expect(actions.remove.mock.calls[0][0]).toHaveProperty('docId', 'task-1');
   });
 
   it('offers Clear completed only when something is completed', async () => {

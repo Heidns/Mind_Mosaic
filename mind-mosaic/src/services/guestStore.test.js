@@ -36,7 +36,28 @@ describe('guest session persistence', () => {
   it('marks stored sessions as local and gives them a docId', () => {
     const stored = addGuestSession(makeSession({ id: 12345 }));
     expect(stored.isLocal).toBe(true);
-    expect(stored.docId).toBe('local-12345');
+    expect(stored.docId).toMatch(/^local-/);
+  });
+
+  it('gives every record a distinct docId, even within the same millisecond', () => {
+    // The docId used to be derived from the record's Date.now() timestamp, so two records created
+    // in the same millisecond collided — and editing or deleting one then hit both.
+    const a = addGuestSession(makeSession({ id: 12345 }));
+    const b = addGuestSession(makeSession({ id: 12345 }));
+
+    expect(a.docId).not.toBe(b.docId);
+    expect(new Set(loadGuestSessions().map((s) => s.docId)).size).toBe(2);
+  });
+
+  it('deletes only the intended record when timestamps collide', () => {
+    const a = addGuestSession(makeSession({ id: 999, name: 'Keep' }));
+    addGuestSession(makeSession({ id: 999, name: 'Drop' }));
+
+    deleteGuestSession(a.docId);
+
+    const remaining = loadGuestSessions();
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].name).toBe('Drop');
   });
 
   it('returns sessions newest first', () => {

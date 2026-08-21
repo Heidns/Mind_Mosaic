@@ -6,6 +6,26 @@
  * a browser is configured to block site data, and neither the timer nor the task list should
  * white-screen because of it.
  */
+let counter = 0;
+
+/**
+ * A unique id for a locally-stored record.
+ *
+ * Deliberately not derived from `Date.now()`. The Firestore path had exactly that bug — two records
+ * created in the same millisecond shared an id, so editing or deleting one hit both — and it was
+ * fixed there by letting Firestore generate document ids. The guest path needs the same guarantee.
+ *
+ * `crypto.randomUUID` needs a secure context, so a counter plus a random suffix stands in where it
+ * is unavailable (plain http, older browsers).
+ */
+function newLocalId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `local-${crypto.randomUUID()}`;
+  }
+  counter += 1;
+  return `local-${Date.now()}-${counter}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export function createLocalCollection(storageKey) {
   function read() {
     try {
@@ -35,7 +55,9 @@ export function createLocalCollection(storageKey) {
     },
 
     add(item) {
-      const stored = { ...item, docId: `local-${item.id}`, isLocal: true };
+      // Always a fresh id, never one carried in on the item: a record copied from Firestore would
+      // otherwise keep its remote document id locally.
+      const stored = { ...item, docId: newLocalId(), isLocal: true };
       write([stored, ...read()]);
       return stored;
     },

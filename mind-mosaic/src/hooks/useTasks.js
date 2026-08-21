@@ -108,9 +108,19 @@ export function useTasks(user, { onError } = {}) {
     [edit]
   );
 
+  /**
+   * Delete a task.
+   *
+   * Takes the task itself, matching `toggle` and `setActive`, so every call site in TaskItem passes
+   * the same thing. It previously took a bare docId while the component passed the whole object,
+   * which meant Firestore received an object as a path segment and rejected it — and the guest path
+   * filtered on a docId that could never match, dropping the delete with no error at all.
+   */
   const remove = useCallback(
-    async (docId) => {
-      if (!uid) return;
+    async (task) => {
+      const docId = task?.docId;
+      if (!uid || !docId) return;
+
       if (isGuest) {
         deleteGuestTask(docId);
         setTasks((prev) => prev.filter((t) => t.docId !== docId));
