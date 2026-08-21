@@ -1,0 +1,136 @@
+import { useMemo, useState } from 'react';
+import { useTheme } from '../../context/ThemeContext';
+import { SessionItem } from './SessionItem';
+import { SearchIcon, HighFocusIcon, LowFocusIcon } from '../Icons';
+import { formatDuration } from '../../utils/formatTime';
+
+export function SessionHistory({
+  sessions,
+  loading,
+  hasMore,
+  loadingMore,
+  onLoadMore,
+  onEdit,
+  onDelete,
+}) {
+  const theme = useTheme();
+  const [query, setQuery] = useState('');
+  const [focusFilter, setFocusFilter] = useState('all');
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+
+    return sessions.filter((session) => {
+      const matchesText =
+        !needle ||
+        (session.name || '').toLowerCase().includes(needle) ||
+        (session.subject || '').toLowerCase().includes(needle);
+
+      // Records written before ratings existed are treated as high-focus, matching how they display.
+      const focus = session.focusLevel === 'low' ? 'low' : 'high';
+      return matchesText && (focusFilter === 'all' || focus === focusFilter);
+    });
+  }, [sessions, query, focusFilter]);
+
+  const totalSeconds = useMemo(
+    () => filtered.reduce((sum, s) => sum + (s.duration || 0), 0),
+    [filtered]
+  );
+
+  if (loading) {
+    return (
+      <section
+        className={`z-10 mx-auto mt-8 w-full max-w-md rounded-2xl border p-6 shadow-2xl backdrop-blur-sm ${theme.surface} ${theme.border}`}
+      >
+        <p className={`text-center text-sm ${theme.textMuted}`}>Loading your sessions…</p>
+      </section>
+    );
+  }
+
+  if (sessions.length === 0) return null;
+
+  const filterButton = (value, label, Icon, activeClass) => {
+    const active = focusFilter === value;
+    return (
+      <button
+        key={value}
+        type="button"
+        onClick={() => setFocusFilter(value)}
+        aria-pressed={active}
+        className={`flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold transition-colors ${
+          active ? `${activeClass} text-white` : `${theme.chip} ${theme.textSecondary}`
+        }`}
+      >
+        {Icon && <Icon />}
+        {label}
+      </button>
+    );
+  };
+
+  return (
+    <section
+      className={`z-10 mx-auto mt-8 w-full max-w-md rounded-2xl border p-6 shadow-2xl backdrop-blur-sm md:p-8 ${theme.surface} ${theme.border}`}
+      aria-label="Session history"
+    >
+      <h2 className={`mb-4 text-center text-2xl font-bold ${theme.accent}`}>Session History</h2>
+
+      <div className="relative mb-4">
+        <label htmlFor="session-search" className="sr-only-text">
+          Search sessions
+        </label>
+        <input
+          id="session-search"
+          type="search"
+          placeholder="Find a session by name or subject…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className={`w-full rounded-lg border p-3 pl-10 ${theme.input} ${theme.border} ${theme.textPrimary} ${theme.placeholder} focus:outline-none focus:ring-2 focus:ring-indigo-500`}
+        />
+        <span
+          className={`pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 ${theme.textMuted}`}
+        >
+          <SearchIcon />
+        </span>
+      </div>
+
+      <div className="mb-4 flex flex-wrap justify-center gap-2">
+        {filterButton('all', 'All', null, 'bg-indigo-600')}
+        {filterButton('high', 'High Focus', HighFocusIcon, 'bg-emerald-600')}
+        {filterButton('low', 'Low Focus', LowFocusIcon, 'bg-amber-600')}
+      </div>
+
+      <p className={`mb-3 text-center text-xs ${theme.textMuted}`}>
+        {filtered.length} session{filtered.length === 1 ? '' : 's'} ·{' '}
+        {formatDuration(totalSeconds)} total
+      </p>
+
+      {filtered.length === 0 ? (
+        <p className={`py-6 text-center text-sm ${theme.textMuted}`}>
+          No sessions match those filters.
+        </p>
+      ) : (
+        <ul className="max-h-96 space-y-3 overflow-y-auto pr-2 text-left">
+          {filtered.map((session) => (
+            <SessionItem
+              key={session.docId}
+              session={session}
+              onSave={onEdit}
+              onDelete={onDelete}
+            />
+          ))}
+        </ul>
+      )}
+
+      {hasMore && !query && focusFilter === 'all' && (
+        <button
+          type="button"
+          onClick={onLoadMore}
+          disabled={loadingMore}
+          className={`mt-4 w-full rounded-lg border py-2 text-sm font-semibold transition-colors ${theme.border} ${theme.textSecondary} ${theme.hoverSurface} disabled:opacity-50`}
+        >
+          {loadingMore ? 'Loading…' : 'Load older sessions'}
+        </button>
+      )}
+    </section>
+  );
+}
