@@ -47,7 +47,21 @@ export function SessionHistory({
     );
   }
 
-  if (sessions.length === 0) return null;
+  // A new user previously saw nothing here at all, which read as a missing feature rather than an
+  // empty one. Say what this panel is and what will fill it.
+  if (sessions.length === 0) {
+    return (
+      <section
+        className={`z-10 mx-auto mt-8 w-full max-w-md rounded-2xl border p-8 text-center shadow-2xl backdrop-blur-sm ${theme.surface} ${theme.border}`}
+        aria-label="Session history"
+      >
+        <h2 className={`mb-2 text-2xl font-bold ${theme.accent}`}>Session History</h2>
+        <p className={`text-sm ${theme.textMuted}`}>
+          Finish a session and it lands here — searchable, filterable by focus level, and editable.
+        </p>
+      </section>
+    );
+  }
 
   const filterButton = (value, label, Icon, activeClass) => {
     const active = focusFilter === value;
