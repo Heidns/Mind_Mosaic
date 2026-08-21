@@ -40,7 +40,7 @@ export function SessionHistory({
   if (loading) {
     return (
       <section
-        className={`z-10 mx-auto mt-8 w-full max-w-md rounded-2xl border p-6 shadow-2xl backdrop-blur-sm ${theme.surface} ${theme.border}`}
+        className={`z-10 w-full rounded-2xl border p-6 shadow-2xl backdrop-blur-sm ${theme.surface} ${theme.border}`}
       >
         <p className={`text-center text-sm ${theme.textMuted}`}>Loading your sessions…</p>
       </section>
@@ -52,7 +52,7 @@ export function SessionHistory({
   if (sessions.length === 0) {
     return (
       <section
-        className={`z-10 mx-auto mt-8 w-full max-w-md rounded-2xl border p-8 text-center shadow-2xl backdrop-blur-sm ${theme.surface} ${theme.border}`}
+        className={`z-10 w-full rounded-2xl border p-8 text-center shadow-2xl backdrop-blur-sm ${theme.surface} ${theme.border}`}
         aria-label="Session history"
       >
         <h2 className={`mb-2 text-2xl font-bold ${theme.accent}`}>Session History</h2>
@@ -83,7 +83,7 @@ export function SessionHistory({
 
   return (
     <section
-      className={`z-10 mx-auto mt-8 w-full max-w-md rounded-2xl border p-6 shadow-2xl backdrop-blur-sm md:p-8 ${theme.surface} ${theme.border}`}
+      className={`z-10 w-full rounded-2xl border p-6 shadow-2xl backdrop-blur-sm md:p-8 ${theme.surface} ${theme.border}`}
       aria-label="Session history"
     >
       <h2 className={`mb-4 text-center text-2xl font-bold ${theme.accent}`}>Session History</h2>

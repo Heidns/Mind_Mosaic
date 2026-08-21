@@ -80,7 +80,7 @@ export function TimerCard({
 
   return (
     <section
-      className={`z-10 mx-auto w-full max-w-md rounded-2xl border p-6 text-center shadow-2xl backdrop-blur-sm md:p-8 ${theme.surface} ${theme.border}`}
+      className={`z-10 w-full rounded-2xl border p-6 text-center shadow-2xl backdrop-blur-sm md:p-8 ${theme.surface} ${theme.border}`}
       aria-label="Timer"
     >
       <div className="mb-5 flex items-center justify-between gap-2">

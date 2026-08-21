@@ -45,7 +45,7 @@ export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
 
   return (
     <section
-      className={`z-10 mx-auto mt-8 w-full max-w-md rounded-2xl border p-6 shadow-2xl backdrop-blur-sm md:p-8 ${theme.surface} ${theme.border}`}
+      className={`z-10 w-full rounded-2xl border p-6 shadow-2xl backdrop-blur-sm md:p-8 ${theme.surface} ${theme.border}`}
       aria-label="Tasks"
     >
       <h2 className={`mb-4 text-center text-2xl font-bold ${theme.accent}`}>Tasks</h2>

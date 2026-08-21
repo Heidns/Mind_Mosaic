@@ -289,12 +289,21 @@ function Workspace({ auth, preferencesApi }) {
         </button>
       </header>
 
-      <main className="z-10 flex w-full flex-col items-center pb-16 pt-4">
+      <main className="z-10 flex w-full flex-col items-center gap-6 pb-16 pt-4">
         {isGuest && (
           <GuestBanner sessionCount={sessions.length} onSignUp={() => setOpenModal('upgrade')} />
         )}
 
-        <TimerCard
+        {/*
+          Columns rather than one tall stack, so open panels use the horizontal space instead of
+          pushing each other below the fold. `flex-wrap` does the responsive work on its own: the
+          columns sit side by side while they fit and wrap to a single column when they don't, with
+          no breakpoint juggling. `items-start` keeps each column its natural height rather than
+          stretching the short ones.
+        */}
+        <div className="flex w-full max-w-[1700px] flex-wrap items-start justify-center gap-6">
+          <div className="flex w-full max-w-md flex-col gap-6">
+            <TimerCard
           timer={timer}
           sessionName={sessionName}
           subjectTag={subjectTag}
@@ -310,39 +319,44 @@ function Workspace({ auth, preferencesApi }) {
           taskStats={taskStats}
           activeTask={activeTask}
           onClearActiveTask={() => handleSetActiveTask(null)}
-          isFullScreen={isFullScreen}
-          onToggleFullScreen={toggleFullScreen}
-        />
+              isFullScreen={isFullScreen}
+              onToggleFullScreen={toggleFullScreen}
+            />
 
-        {showTasks && (
-          <TaskPanel
-            tasks={tasks}
-            loading={tasksLoading}
-            stats={taskStats}
-            activeTask={activeTask}
-            actions={{ ...taskActions, setActive: handleSetActiveTask }}
-          />
-        )}
+            <SessionHistory
+              sessions={sessions}
+              loading={sessionsLoading}
+              hasMore={hasMore}
+              loadingMore={loadingMore}
+              onLoadMore={sessionActions.loadMore}
+              onEdit={sessionActions.edit}
+              onDelete={setSessionToDelete}
+            />
+          </div>
 
-        {showAnalytics && (
-          <Suspense
-            fallback={
-              <p className={`mt-8 text-sm ${theme.textMuted}`}>Loading analytics…</p>
-            }
-          >
-            <AnalyticsDashboard sessions={sessions} />
-          </Suspense>
-        )}
+          {showTasks && (
+            <div className="w-full max-w-md">
+              <TaskPanel
+                tasks={tasks}
+                loading={tasksLoading}
+                stats={taskStats}
+                activeTask={activeTask}
+                actions={{ ...taskActions, setActive: handleSetActiveTask }}
+              />
+            </div>
+          )}
 
-        <SessionHistory
-          sessions={sessions}
-          loading={sessionsLoading}
-          hasMore={hasMore}
-          loadingMore={loadingMore}
-          onLoadMore={sessionActions.loadMore}
-          onEdit={sessionActions.edit}
-          onDelete={setSessionToDelete}
-        />
+          {/* Wider than the others: it holds a two-column chart grid that collapses gracefully. */}
+          {showAnalytics && (
+            <div className="w-full max-w-2xl">
+              <Suspense
+                fallback={<p className={`text-sm ${theme.textMuted}`}>Loading analytics…</p>}
+              >
+                <AnalyticsDashboard sessions={sessions} />
+              </Suspense>
+            </div>
+          )}
+        </div>
 
         {/* Shortcuts existed but were documented only in the README, so nothing in the app hinted
             they were there. */}

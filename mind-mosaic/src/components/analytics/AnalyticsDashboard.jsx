@@ -86,7 +86,7 @@ export function AnalyticsDashboard({ sessions }) {
   if (stats.totalSessions === 0) {
     return (
       <section
-        className={`z-10 mx-auto mt-8 w-full max-w-md rounded-2xl border p-8 text-center shadow-2xl backdrop-blur-sm ${theme.surface} ${theme.border}`}
+        className={`z-10 w-full rounded-2xl border p-8 text-center shadow-2xl backdrop-blur-sm ${theme.surface} ${theme.border}`}
         aria-label="Focus analytics"
       >
         <h2 className={`mb-2 text-2xl font-bold ${theme.accent}`}>Focus Analytics</h2>
@@ -99,7 +99,7 @@ export function AnalyticsDashboard({ sessions }) {
 
   return (
     <section
-      className={`z-10 mx-auto mt-8 w-full max-w-3xl rounded-2xl border p-6 shadow-2xl backdrop-blur-sm md:p-8 ${theme.surface} ${theme.border} ${theme.textPrimary}`}
+      className={`z-10 w-full rounded-2xl border p-6 shadow-2xl backdrop-blur-sm md:p-8 ${theme.surface} ${theme.border} ${theme.textPrimary}`}
       aria-label="Focus analytics"
     >
       <h2 className={`mb-6 text-center text-2xl font-bold ${theme.accent}`}>Focus Analytics</h2>
