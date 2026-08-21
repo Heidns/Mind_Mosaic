@@ -12,6 +12,8 @@ import {
   FullScreenIcon,
   ExitFullScreenIcon,
   ChartIcon,
+  TaskIcon,
+  CloseIcon,
 } from '../Icons';
 
 /** Circular progress ring behind the Pomodoro countdown. */
@@ -60,6 +62,11 @@ export function TimerCard({
   onOpenTheme,
   onToggleAnalytics,
   showAnalytics,
+  onToggleTasks,
+  showTasks,
+  taskStats,
+  activeTask,
+  onClearActiveTask,
   isFullScreen,
   onToggleFullScreen,
 }) {
@@ -162,6 +169,29 @@ export function TimerCard({
           );
         })}
       </div>
+
+      {/* What you picked in the task list, so the timer says what it is timing. */}
+      {activeTask && (
+        <div
+          className={`mb-4 flex items-center gap-2 rounded-lg border px-3 py-2 text-left ${theme.input} ${theme.border}`}
+        >
+          <span className={`shrink-0 text-[10px] font-semibold uppercase tracking-wide ${theme.textMuted}`}>
+            Working on
+          </span>
+          <span className={`min-w-0 flex-1 truncate text-sm font-medium ${theme.textPrimary}`}>
+            {activeTask.text}
+          </span>
+          <button
+            type="button"
+            onClick={onClearActiveTask}
+            className={`shrink-0 rounded p-1 ${theme.textMuted} ${theme.hoverSurface} ${theme.hoverText}`}
+            aria-label="Stop working on this task"
+            title="Stop working on this task"
+          >
+            <CloseIcon size={14} />
+          </button>
+        </div>
+      )}
 
       {/* Session metadata. Editable during breaks so the next task can be queued up. */}
       <div className="mb-6 space-y-3">
@@ -286,18 +316,42 @@ export function TimerCard({
         It was previously a bare chart glyph among four unlabelled icons, which made the app's
         headline feature effectively undiscoverable.
       */}
-      <button
-        type="button"
-        onClick={onToggleAnalytics}
-        aria-expanded={showAnalytics}
-        className={`mt-6 flex w-full items-center justify-center gap-2 rounded-lg border py-2.5 text-sm font-semibold transition-colors ${theme.border} ${theme.textSecondary} ${theme.hoverSurface} ${theme.hoverText}`}
-      >
-        <ChartIcon />
-        {showAnalytics ? 'Hide analytics' : 'View analytics'}
-        <kbd className={`ml-1 rounded px-1.5 py-0.5 text-[10px] font-normal ${theme.chip} ${theme.textMuted}`}>
-          A
-        </kbd>
-      </button>
+      <div className="mt-6 flex gap-2">
+        <button
+          type="button"
+          onClick={onToggleTasks}
+          aria-expanded={showTasks}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-lg border py-2.5 text-sm font-semibold transition-colors ${theme.border} ${theme.textSecondary} ${theme.hoverSurface} ${theme.hoverText}`}
+        >
+          <TaskIcon />
+          {showTasks ? 'Hide tasks' : 'Tasks'}
+          {taskStats?.remaining > 0 && (
+            <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {taskStats.remaining}
+            </span>
+          )}
+          <kbd
+            className={`rounded px-1.5 py-0.5 text-[10px] font-normal ${theme.chip} ${theme.textMuted}`}
+          >
+            T
+          </kbd>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleAnalytics}
+          aria-expanded={showAnalytics}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-lg border py-2.5 text-sm font-semibold transition-colors ${theme.border} ${theme.textSecondary} ${theme.hoverSurface} ${theme.hoverText}`}
+        >
+          <ChartIcon />
+          {showAnalytics ? 'Hide analytics' : 'Analytics'}
+          <kbd
+            className={`rounded px-1.5 py-0.5 text-[10px] font-normal ${theme.chip} ${theme.textMuted}`}
+          >
+            A
+          </kbd>
+        </button>
+      </div>
     </section>
   );
 }

@@ -4,12 +4,14 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { ToastProvider, useToast } from './components/ToastProvider';
 import { useAuth } from './hooks/useAuth';
 import { useSessions } from './hooks/useSessions';
+import { useTasks } from './hooks/useTasks';
 import { usePreferences } from './hooks/usePreferences';
 import { useTimer } from './hooks/useTimer';
 import { MODES } from './hooks/timerReducer';
 import { AuthScreen } from './components/auth/AuthScreen';
 import { TimerCard } from './components/timer/TimerCard';
 import { SessionHistory } from './components/history/SessionHistory';
+import { TaskPanel } from './components/tasks/TaskPanel';
 // The dashboard pulls in the whole charting library and sits behind a toggle most sessions never
 // touch — loading it on demand keeps it out of the initial bundle.
 const AnalyticsDashboard = lazy(() =>
@@ -49,18 +51,40 @@ function Workspace({ auth, preferencesApi }) {
     actions: sessionActions,
   } = useSessions(user, { onError: onSessionsError });
 
+  const {
+    tasks,
+    loading: tasksLoading,
+    stats: taskStats,
+    actions: taskActions,
+  } = useTasks(user, { onError: onSessionsError });
+
   const [sessionName, setSessionName] = useState('');
   const [subjectTag, setSubjectTag] = useState('');
   const [pendingSession, setPendingSession] = useState(null);
   const [sessionToDelete, setSessionToDelete] = useState(null);
   const [openModal, setOpenModal] = useState(null); // 'settings' | 'theme' | 'upgrade' | null
   const [showAnalytics, setShowAnalytics] = useState(false);
+  const [showTasks, setShowTasks] = useState(false);
+  const [activeTaskId, setActiveTaskId] = useState(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
+
+  // Derived rather than stored, so a task that is deleted or completed elsewhere stops being the
+  // active one without needing a separate cleanup path.
+  const activeTask = useMemo(
+    () => tasks.find((t) => t.docId === activeTaskId && !t.done) ?? null,
+    [tasks, activeTaskId]
+  );
+
+  /** Picking a task to focus on also seeds the session name, which is almost always what you want. */
+  const handleSetActiveTask = useCallback((task) => {
+    setActiveTaskId(task?.docId ?? null);
+    if (task) setSessionName(task.text);
+  }, []);
 
   // Session metadata read from inside the phase-end callback. A ref avoids rebuilding that callback
   // (and with it the timer effect) on every keystroke.
-  const metaRef = useRef({ sessionName, subjectTag });
-  metaRef.current = { sessionName, subjectTag };
+  const metaRef = useRef({ sessionName, subjectTag, activeTask });
+  metaRef.current = { sessionName, subjectTag, activeTask };
 
   // Bridges the cycle between handlePhaseEnd and the timer it belongs to.
   const timerRef = useRef(null);
@@ -97,6 +121,7 @@ function Workspace({ auth, preferencesApi }) {
           type: 'Pomodoro',
           name: metaRef.current.sessionName.trim() || 'Pomodoro Session',
           subject: metaRef.current.subjectTag.trim() || 'General',
+          taskId: metaRef.current.activeTask?.docId ?? null,
         });
       } else {
         timerRef.current?.actions.advance({ autoStart: true });
@@ -122,6 +147,7 @@ function Workspace({ auth, preferencesApi }) {
       type: 'Tracker',
       name: metaRef.current.sessionName.trim() || 'Untitled Session',
       subject: metaRef.current.subjectTag.trim() || 'General',
+      taskId: metaRef.current.activeTask?.docId ?? null,
     });
   }, []);
 
@@ -134,6 +160,12 @@ function Workspace({ auth, preferencesApi }) {
 
       await sessionActions.add({ ...session, focusLevel });
 
+      // Credit the time to whatever task was being worked on, so each task accumulates a real
+      // focus total rather than the two features living side by side.
+      if (session.taskId) {
+        await taskActions.logFocus(session.taskId, session.duration);
+      }
+
       setSessionName('');
       setSubjectTag('');
 
@@ -144,7 +176,7 @@ function Workspace({ auth, preferencesApi }) {
         timerRef.current.actions.clear(MODES.TRACKER);
       }
     },
-    [pendingSession, sessionActions]
+    [pendingSession, sessionActions, taskActions]
   );
 
   const handleConfirmDelete = useCallback(async () => {
@@ -210,6 +242,8 @@ function Workspace({ auth, preferencesApi }) {
         }
       } else if (event.key.toLowerCase() === 'a') {
         setShowAnalytics((prev) => !prev);
+      } else if (event.key.toLowerCase() === 't') {
+        setShowTasks((prev) => !prev);
       }
     };
 
@@ -270,9 +304,24 @@ function Workspace({ auth, preferencesApi }) {
           onOpenTheme={() => setOpenModal('theme')}
           onToggleAnalytics={() => setShowAnalytics((prev) => !prev)}
           showAnalytics={showAnalytics}
+          onToggleTasks={() => setShowTasks((prev) => !prev)}
+          showTasks={showTasks}
+          taskStats={taskStats}
+          activeTask={activeTask}
+          onClearActiveTask={() => handleSetActiveTask(null)}
           isFullScreen={isFullScreen}
           onToggleFullScreen={toggleFullScreen}
         />
+
+        {showTasks && (
+          <TaskPanel
+            tasks={tasks}
+            loading={tasksLoading}
+            stats={taskStats}
+            activeTask={activeTask}
+            actions={{ ...taskActions, setActive: handleSetActiveTask }}
+          />
+        )}
 
         {showAnalytics && (
           <Suspense
@@ -302,6 +351,7 @@ function Workspace({ auth, preferencesApi }) {
           {[
             ['Space', 'start / pause'],
             ['S', 'save session'],
+            ['T', 'tasks'],
             ['A', 'analytics'],
             ['Esc', 'close dialog'],
           ].map(([key, label]) => (

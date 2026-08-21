@@ -52,6 +52,11 @@ function renderCard(timer, overrides = {}) {
     onOpenTheme: vi.fn(),
     onToggleAnalytics: vi.fn(),
     showAnalytics: false,
+    onToggleTasks: vi.fn(),
+    showTasks: false,
+    taskStats: { total: 0, done: 0, remaining: 0, percent: 0, focusSeconds: 0 },
+    activeTask: null,
+    onClearActiveTask: vi.fn(),
     isFullScreen: false,
     onToggleFullScreen: vi.fn(),
     ...overrides,
@@ -88,11 +93,39 @@ describe('visible controls', () => {
   it('offers analytics as a labelled control rather than a bare glyph', async () => {
     const props = renderCard(buildTimer(createTimersState(settings)));
 
-    const button = screen.getByRole('button', { name: /view analytics/i });
+    const button = screen.getByRole('button', { name: /^analytics/i });
     expect(button).toBeInTheDocument();
 
     await userEvent.click(button);
     expect(props.onToggleAnalytics).toHaveBeenCalled();
+  });
+
+  it('offers tasks as a labelled control too', async () => {
+    const props = renderCard(buildTimer(createTimersState(settings)), {
+      taskStats: { total: 3, done: 1, remaining: 2, percent: 33, focusSeconds: 0 },
+    });
+
+    const button = screen.getByRole('button', { name: /^tasks/i });
+    expect(button).toHaveTextContent('2'); // outstanding count badge
+
+    await userEvent.click(button);
+    expect(props.onToggleTasks).toHaveBeenCalled();
+  });
+
+  it('names the task being worked on, and lets it be cleared', async () => {
+    const props = renderCard(buildTimer(createTimersState(settings)), {
+      activeTask: { docId: 't1', text: 'Write the report' },
+    });
+
+    expect(screen.getByText('Write the report')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /stop working on this task/i }));
+    expect(props.onClearActiveTask).toHaveBeenCalled();
+  });
+
+  it('shows no "working on" row when no task is selected', () => {
+    renderCard(buildTimer(createTimersState(settings)));
+    expect(screen.queryByText(/working on/i)).not.toBeInTheDocument();
   });
 
   it('flips the analytics label when the dashboard is open', () => {

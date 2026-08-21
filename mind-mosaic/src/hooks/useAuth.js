@@ -11,7 +11,13 @@ import {
 } from 'firebase/auth';
 import { auth } from '../services/firebase';
 import { importSessions } from '../services/sessions';
-import { loadGuestSessions, clearGuestSessions } from '../services/guestStore';
+import { importTasks } from '../services/tasks';
+import {
+  loadGuestSessions,
+  clearGuestSessions,
+  loadGuestTasks,
+  clearGuestTasks,
+} from '../services/guestStore';
 
 /**
  * Authentication state and actions.
@@ -66,6 +72,7 @@ export function useAuth() {
   const signUp = useCallback(async (email, password) => {
     const current = auth.currentUser;
     const pendingGuestSessions = loadGuestSessions();
+    const pendingGuestTasks = loadGuestTasks();
 
     let account;
     if (current?.isAnonymous) {
@@ -88,6 +95,21 @@ export function useAuth() {
         console.error('[Mind Mosaic] Could not migrate guest sessions:', err);
         throw new Error(
           'Your account was created, but we could not move your guest sessions over. ' +
+            'They are still saved on this device — please try again.'
+        );
+      }
+    }
+
+    if (pendingGuestTasks.length > 0) {
+      try {
+        await importTasks(account.uid, pendingGuestTasks);
+        clearGuestTasks();
+      } catch (err) {
+        // Sessions may already have migrated; leave the local tasks in place rather than losing
+        // them, and let the user retry.
+        console.error('[Mind Mosaic] Could not migrate guest tasks:', err);
+        throw new Error(
+          'Your account was created, but we could not move your guest tasks over. ' +
             'They are still saved on this device — please try again.'
         );
       }

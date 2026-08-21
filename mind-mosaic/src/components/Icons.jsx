@@ -164,6 +164,26 @@ export const AlertIcon = (p) => (
   </Icon>
 );
 
+export const CheckIcon = (p) => (
+  <Icon size={16} strokeWidth={3} {...p}>
+    <path d="M20 6 9 17l-5-5" />
+  </Icon>
+);
+
+export const TaskIcon = (p) => (
+  <Icon size={20} {...p}>
+    <path d="M9 11l3 3 8-8" />
+    <path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9" />
+  </Icon>
+);
+
+export const PlusIcon = (p) => (
+  <Icon size={18} strokeWidth={2.5} {...p}>
+    <line x1="12" y1="5" x2="12" y2="19" />
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </Icon>
+);
+
 export const BellIcon = (p) => (
   <Icon size={18} {...p}>
     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
