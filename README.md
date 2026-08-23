@@ -309,48 +309,12 @@ src/
 └── workers/        ticker worker
 ```
 
-Replaced a single 1,096-line `App.js`. Tests sit beside the modules they cover.
-
 ---
 
-## Known limitations
-
-- **Older sessions from earlier versions** load and display normally, but were written with the
-  configured Pomodoro duration rather than measured elapsed time, so their `duration` may overstate
-  actual focus time. Analytics computed over that period inherit the inaccuracy.
-- The Spotify embed requires a network connection; everything else works offline.
-- Search and focus filtering apply to loaded sessions; paginating past the first page while a filter
-  is active is not yet supported (the "Load older" control hides in that case rather than paging the
-  wrong set).
-- Task filtering applies to the loaded set; tasks are fetched in a single page of 200.
-- No end-to-end test suite yet, and the Firestore security rules are covered by review rather than
-  by emulator tests — both on the roadmap.
-
----
-
-## Roadmap
-
-Detailed and prioritized in **[implementation.md](implementation.md)**, which also carries a cost
-audit keeping the whole stack inside free tiers.
-
-Shipped since that review: the analytics dashboard, the insights engine, the guest-to-account
-upgrade, the offline PWA, the architecture refactor, the test suite and CI, and task management.
-
-Next up: projects and daily goals on top of tasks, collaborative focus rooms with live presence,
-Playwright end-to-end coverage, and Firebase Emulator integration tests asserting the security rules
-actually isolate one user's data from another's.
-
----
 
 ## Author
 
 **Dhruv Chaturvedi**
 
 - LinkedIn — [linkedin.com/in/chaturvedi-dhruv](https://www.linkedin.com/in/chaturvedi-dhruv/)
-- GitHub — [github.com/Heidns](https://github.com/Heidns)
 
----
-
-## License
-
-Released under the MIT License.
