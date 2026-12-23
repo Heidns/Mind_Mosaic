@@ -25,7 +25,7 @@ export class ErrorBoundary extends Component {
     if (!error) return this.props.children;
 
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-900 p-6 text-center text-white">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#12122e] p-6 text-center text-white">
         <h1 className="mb-3 text-2xl font-bold text-indigo-400">Something went wrong</h1>
         <p className="mb-6 max-w-md text-sm text-slate-300">
           Mind Mosaic hit an unexpected error. Your saved sessions are safe — reloading usually

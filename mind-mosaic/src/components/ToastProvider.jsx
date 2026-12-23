@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { AlertIcon, CloseIcon } from './Icons';
 
-const ToastContext = createContext({ notify: () => {}, error: () => {}, success: () => {} });
+const ToastContext = createContext({ notify: () => {}, error: () => {}, success: () => {}, undo: () => {} });
 
 const STYLES = {
   error: 'bg-red-900 border-red-700 text-red-50',
@@ -28,9 +28,9 @@ export function ToastProvider({ children }) {
   }, []);
 
   const notify = useCallback(
-    (message, variant = 'info', timeout = 5000) => {
+    (message, variant = 'info', timeout = 5000, action = null) => {
       const id = nextId.current++;
-      setToasts((prev) => [...prev, { id, message, variant }]);
+      setToasts((prev) => [...prev, { id, message, variant, action }]);
       if (timeout > 0) setTimeout(() => dismiss(id), timeout);
       return id;
     },
@@ -42,6 +42,9 @@ export function ToastProvider({ children }) {
       notify,
       error: (message) => notify(message, 'error', 8000),
       success: (message) => notify(message, 'success', 4000),
+      /** A message with an Undo button, kept up long enough to reach it. */
+      undo: (message, onUndo) =>
+        notify(message, 'info', 10000, { label: 'Undo', onClick: onUndo }),
     }),
     [notify]
   );
@@ -52,7 +55,7 @@ export function ToastProvider({ children }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 left-1/2 z-50 flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-4"
+        className="pointer-events-none fixed bottom-20 left-1/2 md:bottom-4 z-50 flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-4"
       >
         {toasts.map((toast) => (
           <div
@@ -64,7 +67,19 @@ export function ToastProvider({ children }) {
                 <AlertIcon />
               </span>
             )}
-            <span className="flex-1">{toast.message}</span>
+            <span className="min-w-0 flex-1 break-words">{toast.message}</span>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  dismiss(toast.id);
+                  toast.action.onClick();
+                }}
+                className="shrink-0 rounded font-semibold underline underline-offset-4"
+              >
+                {toast.action.label}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => dismiss(toast.id)}

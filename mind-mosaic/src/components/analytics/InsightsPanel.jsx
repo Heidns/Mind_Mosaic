@@ -3,16 +3,11 @@ import { useTheme } from '../../context/ThemeContext';
 import { generateInsights } from '../../utils/insights';
 import { SparkIcon } from '../Icons';
 
-const KIND_STYLES = {
-  strength: 'border-emerald-700 bg-emerald-950/40',
-  pattern: 'border-indigo-700 bg-indigo-950/40',
-  watch: 'border-amber-700 bg-amber-950/40',
-};
-
-const KIND_STYLES_LIGHT = {
-  strength: 'border-emerald-300 bg-emerald-50',
-  pattern: 'border-indigo-300 bg-indigo-50',
-  watch: 'border-amber-300 bg-amber-50',
+/** A single tile says what sort of finding it is; the words carry the rest. */
+const KIND_TILE = {
+  strength: 'bg-emerald-500',
+  pattern: 'bg-indigo-500',
+  watch: 'bg-amber-500',
 };
 
 /**
@@ -29,8 +24,8 @@ export function InsightsPanel({ sessions }) {
 
   if (!ready) {
     return (
-      <div className={`rounded-xl border border-dashed p-4 text-center ${theme.border}`}>
-        <p className={`text-sm ${theme.textMuted}`}>
+      <div className={`border-y py-6 ${theme.border}`}>
+        <p className={`text-lg ${theme.textSecondary}`}>
           <span className="mr-1 inline-block align-text-bottom">
             <SparkIcon />
           </span>
@@ -42,40 +37,40 @@ export function InsightsPanel({ sessions }) {
 
   if (findings.length === 0) {
     return (
-      <div className={`rounded-xl border border-dashed p-4 text-center ${theme.border}`}>
-        <p className={`text-sm ${theme.textMuted}`}>
+      <div className={`border-y py-6 ${theme.border}`}>
+        <p className={`text-lg ${theme.textSecondary}`}>
           No strong patterns yet — your focus is fairly consistent across subjects and times of day.
         </p>
       </div>
     );
   }
 
-  const styles = theme.dark ? KIND_STYLES : KIND_STYLES_LIGHT;
-
   return (
     <div>
-      <h3 className={`mb-3 flex items-center gap-2 text-sm font-semibold ${theme.textSecondary}`}>
-        <SparkIcon />
-        Your patterns
-      </h3>
-      <ul className="grid gap-3 md:grid-cols-2">
+      <h3 className={`mb-6 text-3xl font-semibold ${theme.textPrimary}`}>Your patterns</h3>
+      <ul className="grid gap-x-16 gap-y-9 lg:grid-cols-2">
         {findings.map((finding) => (
-          <li
-            key={finding.id}
-            className={`rounded-xl border p-4 ${styles[finding.kind] || styles.pattern}`}
-          >
-            <p className={`text-sm font-bold ${theme.textPrimary}`}>{finding.title}</p>
-            <p className={`mt-1 text-xs leading-relaxed ${theme.textSecondary}`}>
-              {finding.detail}
-            </p>
-            {finding.action && (
-              <p className={`mt-2 text-xs italic ${theme.textMuted}`}>{finding.action}</p>
-            )}
-            {finding.confidence === 'medium' && (
-              <p className={`mt-2 text-[10px] uppercase tracking-wide ${theme.textMuted}`}>
-                Based on {finding.sampleSize} sessions — still firming up
+          <li key={finding.id} className="grid grid-cols-[1.25rem_1fr] gap-x-4">
+            <span
+              aria-hidden="true"
+              className={`mt-1.5 h-5 w-5 rounded-sm ${KIND_TILE[finding.kind] || KIND_TILE.pattern}`}
+            />
+            <div className="max-w-[34rem]">
+              <p className={`text-2xl font-semibold leading-tight ${theme.textPrimary}`}>
+                {finding.title}
               </p>
-            )}
+              <p className={`mt-2 text-base leading-relaxed ${theme.textSecondary}`}>
+                {finding.detail}
+              </p>
+              {finding.action && (
+                <p className={`mt-2 text-base ${theme.textPrimary}`}>{finding.action}</p>
+              )}
+              {finding.confidence === 'medium' && (
+                <p className={`mt-2 text-base ${theme.textSecondary}`}>
+                  Based on {finding.sampleSize} sessions — still firming up
+                </p>
+              )}
+            </div>
           </li>
         ))}
       </ul>

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { formatTime } from '../../utils/formatTime';
-import { getSubjectColor, getFocusColor } from '../../utils/colors';
+import { getSubjectHex, getFocusColor } from '../../utils/colors';
+import { handleRovingKeys } from '../../utils/rovingFocus';
 import { EditIcon, SaveIcon, CancelIcon, DeleteIcon, HighFocusIcon, LowFocusIcon } from '../Icons';
 
-export function SessionItem({ session, onSave, onDelete }) {
+export function SessionItem({ session, share = 1, onSave, onDelete }) {
   const theme = useTheme();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState({
@@ -31,8 +32,6 @@ export function SessionItem({ session, onSave, onDelete }) {
     setEditing(false);
   };
 
-  const subjectColor = getSubjectColor(editing ? draft.subject : session.subject);
-  const focusColor = getFocusColor(editing ? draft.focusLevel : session.focusLevel);
   const iconButton = `rounded-md p-2 transition-colors ${theme.textMuted} ${theme.hoverSurface}`;
   const editInput = `w-full rounded-md border p-2 ${theme.inputSolid} ${theme.border} ${theme.textPrimary} focus:outline-none focus:ring-1 focus:ring-indigo-500`;
 
@@ -64,16 +63,22 @@ export function SessionItem({ session, onSave, onDelete }) {
             className={`${editInput} text-sm`}
           />
 
-          <div role="radiogroup" aria-label="Focus level" className="flex gap-2">
+          <div
+            role="radiogroup"
+            aria-label="Focus level"
+            onKeyDown={handleRovingKeys}
+            className="flex gap-2"
+          >
             {[
-              { level: 'high', label: 'High', Icon: HighFocusIcon, on: 'bg-emerald-600' },
-              { level: 'low', label: 'Low', Icon: LowFocusIcon, on: 'bg-amber-600' },
+              { level: 'high', label: 'High', Icon: HighFocusIcon, on: 'bg-emerald-700' },
+              { level: 'low', label: 'Low', Icon: LowFocusIcon, on: 'bg-amber-700' },
             ].map(({ level, label, Icon, on }) => (
               <button
                 key={level}
                 type="button"
                 role="radio"
                 aria-checked={draft.focusLevel === level}
+                tabIndex={draft.focusLevel === level ? 0 : -1}
                 onClick={() => setDraft((d) => ({ ...d, focusLevel: level }))}
                 className={`flex items-center gap-2 rounded-md px-3 py-1 text-xs transition-colors ${
                   draft.focusLevel === level
@@ -103,7 +108,7 @@ export function SessionItem({ session, onSave, onDelete }) {
               type="button"
               onClick={commit}
               aria-label="Save changes"
-              className="rounded-md p-2 text-emerald-400 transition-colors hover:bg-emerald-600 hover:text-white"
+              className={`rounded-md p-2 transition-colors ${theme.success} ${theme.hoverSurface}`}
             >
               <SaveIcon />
             </button>
@@ -113,67 +118,68 @@ export function SessionItem({ session, onSave, onDelete }) {
     );
   }
 
+  const lowFocus = session.focusLevel === 'low';
+  const FocusIcon = lowFocus ? LowFocusIcon : HighFocusIcon;
+
   return (
-    <li className={`rounded-lg border p-3 ${theme.input} ${theme.border}`}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0 flex-grow">
-          <p className={`truncate font-bold ${theme.textPrimary}`}>
+    <li className="flex items-start gap-1 py-2.5">
+      <div className="min-w-0 flex-1">
+        {/* The same tile it has on the wall: length is time, colour is the subject. */}
+        <span
+          aria-hidden="true"
+          className="mosaic-tile mb-2 block h-4 min-w-[0.75rem] rounded-sm"
+          style={{
+            width: `${share * 100}%`,
+            backgroundColor: getSubjectHex(session.subject || 'General'),
+            opacity: lowFocus ? 0.45 : 1,
+          }}
+        />
+        <div className="flex items-baseline gap-3">
+          <p
+            className={`line-clamp-2 min-w-0 flex-1 break-words text-lg font-medium leading-snug ${theme.textPrimary}`}
+            title={session.name}
+          >
             {session.name || 'Untitled Session'}
           </p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                session.type === 'Pomodoro'
-                  ? 'bg-green-900 text-green-200'
-                  : 'bg-sky-900 text-sky-200'
-              }`}
-            >
-              {session.type}
-            </span>
-            {session.subject && (
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${subjectColor.bg} ${subjectColor.text}`}
-              >
-                {session.subject}
-              </span>
-            )}
-            <span
-              className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${focusColor.bg} ${focusColor.text}`}
-            >
-              {session.focusLevel === 'low' ? <LowFocusIcon /> : <HighFocusIcon />}
-              {focusColor.label}
-            </span>
-          </div>
+          <span className={`shrink-0 text-lg tabular-nums ${theme.textPrimary}`}>
+            {formatTime(session.duration)}
+          </span>
         </div>
+        <div
+          className={`mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm ${theme.textSecondary}`}
+        >
+          {session.subject && (
+            <span className="min-w-0 break-words">{session.subject}</span>
+          )}
+          <span>{session.type}</span>
+          <span
+            className={`flex items-center gap-1 ${lowFocus ? theme.warning : theme.success}`}
+          >
+            <FocusIcon />
+            {getFocusColor(session.focusLevel).label}
+          </span>
+        </div>
+      </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <div className="text-right">
-            <span
-              className={`rounded px-2 py-1 font-mono text-lg ${theme.chip} ${theme.accentStrong}`}
-            >
-              {formatTime(session.duration)}
-            </span>
-            <div className={`mt-1 text-xs ${theme.textMuted}`}>
-              {new Date(session.date).toLocaleDateString()}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={startEditing}
-            aria-label={`Edit ${session.name || 'session'}`}
-            className={iconButton}
-          >
-            <EditIcon />
-          </button>
-          <button
-            type="button"
-            onClick={() => onDelete(session)}
-            aria-label={`Delete ${session.name || 'session'}`}
-            className={`rounded-md p-2 transition-colors ${theme.textMuted} hover:bg-red-900 hover:text-red-200`}
-          >
-            <DeleteIcon />
-          </button>
-        </div>
+      <div className="mt-4 flex shrink-0">
+        <button
+          type="button"
+          onClick={startEditing}
+          aria-label={`Edit ${session.name || 'session'}`}
+          title="Edit"
+          className={iconButton}
+        >
+          <EditIcon />
+        </button>
+        <button
+          type="button"
+          onClick={() => onDelete(session)}
+          aria-label={`Delete ${session.name || 'session'}`}
+          title="Delete"
+          className={`rounded-md p-2 transition-colors ${theme.textMuted} hover:bg-red-900 hover:text-red-200`}
+        >
+          <DeleteIcon />
+        </button>
       </div>
     </li>
   );
