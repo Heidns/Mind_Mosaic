@@ -62,6 +62,12 @@ export function createLocalCollection(storageKey) {
       return stored;
     },
 
+    /** Put removed items back under the ids they had. */
+    restore(items) {
+      const ids = new Set(items.map((i) => i.docId));
+      write([...items, ...read().filter((i) => !ids.has(i.docId))]);
+    },
+
     update(docId, fields) {
       write(read().map((i) => (i.docId === docId ? { ...i, ...fields } : i)));
     },

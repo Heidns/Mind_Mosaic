@@ -2,25 +2,39 @@ import { useState } from 'react';
 import { Modal, ModalButton } from './Modal';
 import { useTheme } from '../../context/ThemeContext';
 import { ALARMS, playAlarm, primeAudio } from '../../utils/alarm';
-
-const DURATION_FIELDS = [
-  { name: 'work', label: 'Work duration', unit: 'minutes', min: 1, max: 180 },
-  { name: 'shortBreak', label: 'Short break', unit: 'minutes', min: 1, max: 60 },
-  { name: 'longBreak', label: 'Long break', unit: 'minutes', min: 1, max: 120 },
-  { name: 'longBreakInterval', label: 'Long break after', unit: 'pomodoros', min: 2, max: 12 },
-];
+import { DURATION_FIELDS, clampDuration } from './settingsConfig';
 
 export function SettingsModal({ preferences, onSave, onClose }) {
   const theme = useTheme();
   const [draft, setDraft] = useState(preferences);
   const [errors, setErrors] = useState({});
+  const [notificationsBlocked, setNotificationsBlocked] = useState(false);
 
   const setField = (name, value) => setDraft((prev) => ({ ...prev, [name]: value }));
 
-  const validate = () => {
+  // Keep exactly what was typed: clamping mid-entry would turn the "1" of "10" into the minimum.
+  // Limits are applied on blur and on save instead.
+  const handleFieldChange = (field, rawValue) => {
+    setField(field.name, rawValue);
+    if (errors[field.name]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[field.name];
+        return next;
+      });
+    }
+  };
+
+  const handleBlur = (field) => {
+    const raw = draft[field.name];
+    const clamped = clampDuration(raw, field.min, field.max);
+    setField(field.name, clamped);
+  };
+
+  const validate = (data = draft) => {
     const next = {};
     for (const field of DURATION_FIELDS) {
-      const value = Number(draft[field.name]);
+      const value = Number(data[field.name]);
       if (!Number.isFinite(value) || value < field.min || value > field.max) {
         next[field.name] = `Must be between ${field.min} and ${field.max}.`;
       }
@@ -30,9 +44,12 @@ export function SettingsModal({ preferences, onSave, onClose }) {
   };
 
   const handleSave = () => {
-    if (!validate()) return;
+    // Ensure all duration fields are strictly clamped to valid boundaries upon save
     const normalized = { ...draft };
-    for (const field of DURATION_FIELDS) normalized[field.name] = Number(draft[field.name]);
+    for (const field of DURATION_FIELDS) {
+      normalized[field.name] = clampDuration(draft[field.name], field.min, field.max);
+    }
+    if (!validate(normalized)) return;
     onSave(normalized);
     onClose();
   };
@@ -76,13 +93,14 @@ export function SettingsModal({ preferences, onSave, onClose }) {
                 min={field.min}
                 max={field.max}
                 value={draft[field.name]}
-                onChange={(e) => setField(field.name, e.target.value)}
+                onChange={(e) => handleFieldChange(field, e.target.value)}
+                onBlur={() => handleBlur(field)}
                 aria-invalid={Boolean(errors[field.name])}
                 aria-describedby={errors[field.name] ? `${field.name}-error` : undefined}
                 className={inputClass}
               />
               {errors[field.name] && (
-                <p id={`${field.name}-error`} className="mt-1 text-xs text-red-400">
+                <p id={`${field.name}-error`} className={`mt-1 text-xs ${theme.danger}`}>
                   {errors[field.name]}
                 </p>
               )}
@@ -148,16 +166,19 @@ export function SettingsModal({ preferences, onSave, onClose }) {
             checked={draft.notificationsEnabled}
             onChange={async (e) => {
               const enabled = e.target.checked;
+              setNotificationsBlocked(false);
               // Ask for permission at the moment the user opts in — a permission prompt on page
               // load is both hostile and usually auto-denied.
               if (enabled && typeof Notification !== 'undefined') {
                 if (Notification.permission === 'default') {
                   const result = await Notification.requestPermission();
                   if (result !== 'granted') {
+                    setNotificationsBlocked(true);
                     setField('notificationsEnabled', false);
                     return;
                   }
                 } else if (Notification.permission === 'denied') {
+                  setNotificationsBlocked(true);
                   setField('notificationsEnabled', false);
                   return;
                 }
@@ -168,7 +189,14 @@ export function SettingsModal({ preferences, onSave, onClose }) {
           />
           Desktop notification when a phase ends
         </label>
+        <p role="status" className={`text-sm ${theme.warning} ${notificationsBlocked ? '' : 'hidden'}`}>
+          {notificationsBlocked &&
+            'Your browser is blocking notifications. Allow them for this site in the browser settings, then tick this again.'}
+        </p>
       </div>
     </Modal>
   );
 }
+
+export { SettingsModal as Settings };
+export default SettingsModal;

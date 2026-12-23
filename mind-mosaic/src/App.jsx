@@ -7,12 +7,16 @@ import { useSessions } from './hooks/useSessions';
 import { useTasks } from './hooks/useTasks';
 import { usePreferences } from './hooks/usePreferences';
 import { useTimer } from './hooks/useTimer';
+import { useShortcuts } from './hooks/useShortcuts';
 import { MODES } from './hooks/timerReducer';
-import { AuthScreen } from './components/auth/AuthScreen';
 import { TimerCard } from './components/timer/TimerCard';
 import { SessionHistory } from './components/history/SessionHistory';
 import { TaskPanel } from './components/tasks/TaskPanel';
+import { AppHeader } from './components/AppHeader';
 import { GuestBanner } from './components/GuestBanner';
+import { PanelNav } from './components/PanelNav';
+import { DayWall } from './components/mosaic/DayWall';
+import { prefersReducedMotion } from './components/mosaic/mosaicUtils';
 import { MusicWidget } from './components/MusicWidget';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { ThemeModal } from './components/modals/ThemeModal';
@@ -28,6 +32,11 @@ const AnalyticsDashboard = lazy(() =>
   import('./components/analytics/AnalyticsDashboard').then((m) => ({
     default: m.AnalyticsDashboard,
   }))
+);
+
+// Only signed-out visitors need the public page.
+const Landing = lazy(() =>
+  import('./components/landing/Landing').then((m) => ({ default: m.Landing }))
 );
 
 /**
@@ -64,9 +73,8 @@ function Workspace({ auth, preferencesApi }) {
   const [pendingSession, setPendingSession] = useState(null);
   const [sessionToDelete, setSessionToDelete] = useState(null);
   const [openModal, setOpenModal] = useState(null); // 'settings' | 'theme' | 'upgrade' | null
-  const [showAnalytics, setShowAnalytics] = useState(false);
-  const [showTasks, setShowTasks] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
+  const [panels, setPanels] = useState({ tasks: false, history: false, analytics: false });
+  const lastOpened = useRef(null);
   const [activeTaskId, setActiveTaskId] = useState(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
@@ -82,6 +90,45 @@ function Workspace({ auth, preferencesApi }) {
     setActiveTaskId(task?.docId ?? null);
     if (task) setSessionName(task.text);
   }, []);
+
+  // The undo message goes up straight away rather than after the write: offline, Firestore applies
+  // the delete locally but does not settle the promise until the connection returns.
+  const handleRemoveTask = useCallback(
+    (task) => {
+      taskActions.remove(task);
+      toast.undo(`Deleted “${task.text}”.`, () => taskActions.restore([task]));
+    },
+    [taskActions, toast]
+  );
+
+  const handleClearCompleted = useCallback(() => {
+    const completed = tasks.filter((t) => t.done);
+    if (completed.length === 0) return;
+    taskActions.clearCompleted();
+    toast.undo(
+      `Cleared ${completed.length} completed task${completed.length === 1 ? '' : 's'}.`,
+      () => taskActions.restore(completed)
+    );
+  }, [tasks, taskActions, toast]);
+
+  const togglePanel = useCallback((id) => {
+    setPanels((prev) => {
+      lastOpened.current = prev[id] ? null : id;
+      // Panels stack on a small screen, where a long history would bury the next one.
+      const roomForSeveral = window.matchMedia?.('(min-width: 1024px)').matches ?? true;
+      const others = roomForSeveral ? prev : { tasks: false, history: false, analytics: false };
+      return { ...others, [id]: !prev[id] };
+    });
+  }, []);
+
+  // A panel that opens below the fold is brought into view; one already on screen stays put.
+  useEffect(() => {
+    const panel = lastOpened.current && document.getElementById(`panel-${lastOpened.current}`);
+    lastOpened.current = null;
+    if (panel && panel.getBoundingClientRect().top > window.innerHeight * 0.5) {
+      panel.scrollIntoView?.({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    }
+  }, [panels]);
 
   // Session metadata read from inside the phase-end callback. A ref avoids rebuilding that callback
   // (and with it the timer effect) on every keystroke.
@@ -226,34 +273,18 @@ function Workspace({ auth, preferencesApi }) {
     };
   }, []);
 
-  // Keyboard shortcuts. Ignored while typing, and while any dialog is open.
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      const tag = event.target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (pendingSession || openModal) return;
-
-      if (event.code === 'Space') {
-        event.preventDefault();
-        timerRef.current.actions.toggle();
-      } else if (event.key.toLowerCase() === 's') {
-        if (timerRef.current.state.mode === MODES.TRACKER) {
-          event.preventDefault();
-          handleSaveTracker();
-        }
-      } else if (event.key.toLowerCase() === 'a') {
-        setShowAnalytics((prev) => !prev);
-      } else if (event.key.toLowerCase() === 't') {
-        setShowTasks((prev) => !prev);
-      } else if (event.key.toLowerCase() === 'h') {
-        setShowHistory((prev) => !prev);
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleSaveTracker, pendingSession, openModal]);
+  useShortcuts({
+    enabled: !pendingSession && !openModal && !sessionToDelete,
+    onSpace: () => timerRef.current.actions.toggle(),
+    keys: {
+      s: () => {
+        if (timerRef.current.state.mode === MODES.TRACKER) handleSaveTracker();
+      },
+      t: () => togglePanel('tasks'),
+      h: () => togglePanel('history'),
+      a: () => togglePanel('analytics'),
+    },
+  });
 
   // Live document title, so a backgrounded tab still shows the countdown.
   useEffect(() => {
@@ -266,127 +297,124 @@ function Workspace({ auth, preferencesApi }) {
 
   const background = timer.isBreak ? theme.breakBg : theme.appBg;
 
+  const sidePanels = panels.tasks || panels.history;
+
   return (
     <div
-      className={`relative flex min-h-screen flex-col items-center overflow-x-hidden p-4 font-sans transition-colors duration-700 ${background} ${theme.text}`}
+      className={`relative min-h-screen pb-20 font-sans transition-colors duration-700 md:pb-0 ${background} ${theme.text}`}
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 opacity-5"
-        style={{
-          backgroundImage:
-            'linear-gradient(45deg, #4f46e5 25%, transparent 25%), linear-gradient(-45deg, #4f46e5 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #4f46e5 75%), linear-gradient(-45deg, transparent 75%, #4f46e5 75%)',
-          backgroundSize: '20px 20px',
-          backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px',
-        }}
-      />
+      <AppHeader
+        className={background}
+        accountLabel={isGuest ? 'Guest' : user.email}
+        onLogout={() => authActions.logout()}
+        onOpenTheme={() => setOpenModal('theme')}
+        onOpenSettings={() => setOpenModal('settings')}
+        isFullScreen={isFullScreen}
+        onToggleFullScreen={toggleFullScreen}
+      >
+        <PanelNav open={panels} onToggle={togglePanel} tasksLeft={taskStats.remaining} />
+      </AppHeader>
 
-      <header className="z-20 flex w-full items-center justify-end gap-3 p-2">
-        <span className={`text-xs ${theme.textMuted}`}>{isGuest ? 'Guest' : user.email}</span>
-        <button
-          type="button"
-          onClick={() => authActions.logout()}
-          className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${theme.textSecondary} ${theme.hoverSurface} ${theme.hoverText}`}
-        >
-          Log out
-        </button>
-      </header>
+      <main>
+        <div className="lg:flex lg:items-start">
+          <div className="stage min-w-0 flex-1">
+            <div className="flex min-h-[calc(100svh-9rem)] flex-col pt-1 md:min-h-[calc(100svh-4rem)]">
+              <TimerCard
+                timer={timer}
+                sessionName={sessionName}
+                subjectTag={subjectTag}
+                onNameChange={setSessionName}
+                onSubjectChange={setSubjectTag}
+                onSave={handleSaveTracker}
+                activeTask={activeTask}
+                onClearActiveTask={() => handleSetActiveTask(null)}
+                aside={
+                  isGuest && (
+                    <GuestBanner
+                      sessionCount={sessions.length}
+                      onSignUp={() => setOpenModal('upgrade')}
+                    />
+                  )
+                }
+              />
+              <DayWall timer={timer} subject={subjectTag} sessions={sessions}>
+                <MusicWidget />
+              </DayWall>
+            </div>
+          </div>
 
-      <main className="z-10 flex w-full flex-col items-center gap-6 pb-16 pt-4">
-        {isGuest && (
-          <GuestBanner sessionCount={sessions.length} onSignUp={() => setOpenModal('upgrade')} />
-        )}
-
-        {/*
-          A grid of uniform tracks rather than flex-wrap.
-
-          Wrapping mismatched widths (448 / 448 / 672) left the widest panel dropping onto its own
-          row where `justify-center` re-centred it independently of the row above — visibly ragged.
-          Equal `auto-fit` tracks make every panel line up in a real grid at any width, and the
-          browser picks the column count from the space available, so there are no breakpoints to
-          keep in sync as panels open and close.
-        */}
-        <div className="grid w-full max-w-[1760px] grid-cols-[repeat(auto-fit,minmax(0,26rem))] items-start justify-center gap-6">
-          <TimerCard
-          timer={timer}
-          sessionName={sessionName}
-          subjectTag={subjectTag}
-          onNameChange={setSessionName}
-          onSubjectChange={setSubjectTag}
-          onSave={handleSaveTracker}
-          onOpenSettings={() => setOpenModal('settings')}
-          onOpenTheme={() => setOpenModal('theme')}
-          onToggleAnalytics={() => setShowAnalytics((prev) => !prev)}
-          showAnalytics={showAnalytics}
-          onToggleTasks={() => setShowTasks((prev) => !prev)}
-          showTasks={showTasks}
-          taskStats={taskStats}
-          activeTask={activeTask}
-          onClearActiveTask={() => handleSetActiveTask(null)}
-            onToggleHistory={() => setShowHistory((prev) => !prev)}
-            showHistory={showHistory}
-            sessionCount={sessions.length}
-            isFullScreen={isFullScreen}
-            onToggleFullScreen={toggleFullScreen}
-          />
-
-          {showTasks && (
-            <TaskPanel
-              tasks={tasks}
-              loading={tasksLoading}
-              stats={taskStats}
-              activeTask={activeTask}
-              actions={{ ...taskActions, setActive: handleSetActiveTask }}
-            />
-          )}
-
-          {showHistory && (
-            <SessionHistory
-              sessions={sessions}
-              loading={sessionsLoading}
-              hasMore={hasMore}
-              loadingMore={loadingMore}
-              onLoadMore={sessionActions.loadMore}
-              onEdit={sessionActions.edit}
-              onDelete={setSessionToDelete}
-            />
-          )}
-
-          {/* Spans two tracks where there is room: it holds a two-column chart grid that would be
-              cramped in a single 26rem column. */}
-          {showAnalytics && (
-            <div className="lg:col-span-2">
-              <Suspense
-                fallback={<p className={`text-sm ${theme.textMuted}`}>Loading analytics…</p>}
-              >
-                <AnalyticsDashboard sessions={sessions} />
-              </Suspense>
+          {/* Scrolls on its own, so a long history neither moves the clock nor buries Analytics. */}
+          {sidePanels && (
+            <div
+              className={`panel-in lg:sticky lg:top-16 lg:h-[calc(100svh-4rem)] lg:overflow-y-auto lg:w-[clamp(24rem,32vw,31rem)] lg:shrink-0 ${theme.surface} ${
+                panels.tasks && panels.history
+                  ? 'min-[1700px]:grid min-[1700px]:w-[56rem] min-[1700px]:grid-cols-2 min-[1700px]:overflow-hidden'
+                  : ''
+              }`}
+            >
+              {panels.tasks && (
+                <div id="panel-tasks" className="scroll-mt-4 lg:scroll-mt-0 min-[1700px]:overflow-y-auto">
+                  <TaskPanel
+                    tasks={tasks}
+                    loading={tasksLoading}
+                    stats={taskStats}
+                    activeTask={activeTask}
+                    actions={{
+                      ...taskActions,
+                      setActive: handleSetActiveTask,
+                      remove: handleRemoveTask,
+                      clearCompleted: handleClearCompleted,
+                    }}
+                  />
+                </div>
+              )}
+              {panels.history && (
+                <div id="panel-history" className="scroll-mt-4 lg:scroll-mt-0 min-[1700px]:overflow-y-auto">
+                  <SessionHistory
+                    sessions={sessions}
+                    loading={sessionsLoading}
+                    hasMore={hasMore}
+                    loadingMore={loadingMore}
+                    onLoadMore={sessionActions.loadMore}
+                    onEdit={sessionActions.edit}
+                    onDelete={setSessionToDelete}
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* Shortcuts existed but were documented only in the README, so nothing in the app hinted
-            they were there. */}
-        <p
-          className={`mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs ${theme.textMuted}`}
-        >
-          {[
-            ['Space', 'start / pause'],
-            ['S', 'save session'],
-            ['T', 'tasks'],
-            ['H', 'history'],
-            ['A', 'analytics'],
-            ['Esc', 'close dialog'],
-          ].map(([key, label]) => (
-            <span key={key} className="flex items-center gap-1.5">
-              <kbd className={`rounded px-1.5 py-0.5 font-mono text-[10px] ${theme.chip}`}>
-                {key}
-              </kbd>
-              {label}
-            </span>
-          ))}
-        </p>
+        {panels.analytics && (
+          <div id="panel-analytics" className={`relative min-h-screen scroll-mt-16 ${theme.surface}`}>
+            <Suspense
+              fallback={<p className={`p-8 text-base ${theme.textMuted}`}>Loading analytics…</p>}
+            >
+              <AnalyticsDashboard sessions={sessions} />
+            </Suspense>
+          </div>
+        )}
       </main>
+
+      <footer
+        className={`hidden flex-wrap items-center gap-x-6 gap-y-2 px-6 py-5 text-sm md:flex ${theme.textSecondary}`}
+      >
+        {[
+          ['Space', 'start or pause'],
+          ['S', 'save session'],
+          ['T', 'tasks'],
+          ['H', 'history'],
+          ['A', 'analytics'],
+          ['Esc', 'close dialog'],
+        ].map(([key, label]) => (
+          <span key={key} className="flex items-center gap-2">
+            <kbd className={`rounded px-2 py-0.5 font-sans font-semibold ${theme.chip} ${theme.textPrimary}`}>
+              {key}
+            </kbd>
+            {label}
+          </span>
+        ))}
+      </footer>
 
       {openModal === 'settings' && (
         <SettingsModal
@@ -422,7 +450,6 @@ function Workspace({ auth, preferencesApi }) {
         />
       )}
 
-      <MusicWidget />
     </div>
   );
 }
@@ -441,20 +468,31 @@ function Root() {
     [auth.user]
   );
 
-  if (auth.loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-900">
-        <div
-          role="status"
-          aria-label="Loading"
-          className="h-24 w-24 animate-spin rounded-full border-b-2 border-t-2 border-indigo-500"
-        />
-      </div>
-    );
-  }
+  const opening = (
+    <div className="flex min-h-screen items-center justify-center bg-[#12122e]">
+      <div
+        role="status"
+        aria-label="Loading"
+        className="h-16 w-16 animate-spin rounded-full border-b-2 border-t-2 border-indigo-500"
+      />
+    </div>
+  );
+
+  if (auth.loading) return opening;
 
   if (!auth.user) {
-    return <AuthScreen actions={auth.actions} guestSessionCount={guestSessionCount} />;
+    return (
+      <ThemeProvider themeId={preferencesApi.preferences.themeId}>
+        <Suspense fallback={opening}>
+          <Landing
+            actions={auth.actions}
+            guestSessionCount={guestSessionCount}
+            preferences={preferencesApi.preferences}
+            onPreferences={preferencesApi.update}
+          />
+        </Suspense>
+      </ThemeProvider>
+    );
   }
 
   return (

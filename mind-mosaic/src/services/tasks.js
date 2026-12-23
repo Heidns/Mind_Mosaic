@@ -105,6 +105,23 @@ export async function deleteTasks(uid, docIds) {
   }
 }
 
+/**
+ * Put deleted tasks back.
+ *
+ * Written under their original ids, so undoing twice, or undoing a delete that never reached the
+ * server, cannot create duplicates.
+ */
+export async function restoreTasks(uid, tasks) {
+  const CHUNK = 400;
+  for (let i = 0; i < tasks.length; i += CHUNK) {
+    const batch = writeBatch(db);
+    for (const { docId, isLocal: _isLocal, ...rest } of tasks.slice(i, i + CHUNK)) {
+      batch.set(doc(db, tasksPath(uid), docId), rest);
+    }
+    await batch.commit();
+  }
+}
+
 /** Carry a guest's locally-stored tasks into Firestore after they create an account. */
 export async function importTasks(uid, tasks) {
   const CHUNK = 400;

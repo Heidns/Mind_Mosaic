@@ -15,12 +15,24 @@ Built with React 19, Vite, Tailwind CSS, and Firebase.
 
 **[mind-mosaic-den.vercel.app](https://mind-mosaic-den.vercel.app)**
 
-Deployed on Vercel from `main`. "Continue as guest" needs no sign-up — guest sessions are kept in
+Deployed on Vercel from `main`. Starting as a guest needs no sign-up — guest sessions are kept in
 `localStorage` and migrate into your account if you later create one.
 
 ---
 
 ## Features
+
+### The mosaic
+
+Every session becomes a tile: its width is the length, its colour is the subject, and it fades if
+you rated it low focus. While a timer runs, the wall under the clock gains one tile a minute, laid on
+top of the sessions already finished that day. The same tiles lead the history and the analytics.
+
+### Public site
+
+Signed-out visitors get a full page rather than a login box. Its demos run the app's own code: lay a
+practice tile, set your intervals, credit time to a task, hear the alarms, and preview the themes.
+Intervals, alarm, and theme chosen there carry into a guest session. Sample data is labelled.
 
 ### Dual timing modes
 
@@ -40,6 +52,7 @@ Breaks can be paused, restarted, or skipped. Skipping doesn't cost you your Pomo
 Every session records duration, subject, focus rating, type, and timestamp. The dashboard turns that
 into:
 
+- A mosaic of your last 150 sessions
 - Daily focus minutes over a trailing two weeks
 - Time distribution by subject
 - High-focus rate trending over time
@@ -59,8 +72,9 @@ it to mean something. No AI API, no key, no per-request cost, and it works offli
 
 ### Tasks
 
-- Add tasks with a tag (Work / Personal / Urgent) and priority; tick off, edit inline, delete
-- Filter by All / Active / Completed / High priority, with stat pills, a progress bar, and
+- Add tasks with a tag (Work / Personal / Urgent) and priority; tick off, edit inline, delete with
+  undo
+- Filter by All / Active / Completed / High priority, with a progress bar and
   clear-completed
 - **Linked to the timer** — pick a task to focus on and it seeds the session name; the elapsed time
   of a finished session is credited to that task through an atomic Firestore increment, so each task
@@ -71,6 +85,7 @@ it to mean something. No AI API, no key, no per-request cost, and it works offli
 - Name and tag every session; rate focus quality (High / Low) when it ends
 - Live Firestore sync — history updates across open tabs without a refresh
 - Inline editing, delete with confirmation, paginated history
+- Grouped by day, each session led by its tile
 - Search by name or subject, filter by focus level
 
 ### Authentication
@@ -84,8 +99,11 @@ it to mean something. No AI API, no key, no per-request cost, and it works offli
 
 - Four themes (Slate, Ocean, Forest, Light) applied consistently, dialogs included
 - Background shifts during breaks so the current phase reads from across the room
-- Tasks, history, and analytics each open as a side panel, laid out in responsive columns so wide
-  screens use the horizontal space instead of one long scroll
+- A full-screen timer that sizes itself with container queries, so the clock gives way smoothly when a
+  panel opens
+- Tasks and history open in a side column that scrolls on its own; analytics opens full width below.
+  On small screens the panels move to a bottom bar and open one at a time
+- Respects reduced-motion settings, and the decorative motion can be paused
 - Installable PWA with offline persistence
 - Five alarm tones synthesized with the Web Audio API — no external assets, works offline
 - Optional desktop notifications on phase change
@@ -279,7 +297,7 @@ millisecond cannot collide.
 npm test
 ```
 
-**184 tests across 12 files**, covering:
+**245 tests across 20 files**, covering:
 
 - the timer state machine — phase transitions, pause accumulation, independent per-mode state, and
   correct behaviour when a tick arrives late from a throttled background tab
@@ -288,7 +306,10 @@ npm test
 - guest storage, including quota exhaustion, private-browsing failures, and colliding timestamps
 - dialog accessibility — focus trap, Escape, focus restoration, theming
 - the history list's search, filter, and edit behaviour
-- layout regressions, such as the clock reserving square space only when the progress ring needs it
+- the mosaic: one tile per whole minute, resting only on today's sessions
+- the public site's demos, login dialog, and sample data
+- settings limits, and preferences saving the latest change to the right account
+- keyboard shortcuts staying out of the way of buttons, fields, and dialogs
 
 The timer is a pure reducer with pure selectors, so its logic is tested without rendering anything
 or mocking a clock.
@@ -299,13 +320,15 @@ or mocking a clock.
 
 ```
 src/
-├── components/     UI by feature — analytics, auth, history, modals, tasks, timer
+├── assets/         Figtree font and its licence
+├── components/     UI by feature — analytics, history, landing, modals, mosaic, tasks, timer
 ├── context/        ThemeContext
 ├── hooks/          useAuth, useSessions, useTasks, usePreferences, useTimer, useTicker,
-│                   timerReducer (pure state machine)
+│                   useShortcuts, timerReducer (pure state machine)
 ├── services/       firebase, sessions, tasks, preferences, guestStore, localCollection
 ├── theme/          theme token definitions
-├── utils/          analytics, insights, alarm, formatTime, colors, taskStyles, authErrors
+├── utils/          analytics, insights, alarm, formatTime, colors, taskStyles, authErrors,
+│                   rovingFocus
 └── workers/        ticker worker
 ```
 

@@ -5,6 +5,7 @@ export default {
     extend: {
       fontFamily: {
         sans: [
+          'Figtree',
           '-apple-system',
           'BlinkMacSystemFont',
           'Segoe UI',

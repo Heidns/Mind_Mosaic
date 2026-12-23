@@ -6,6 +6,10 @@ import { CloseIcon } from '../Icons';
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** What Tab can actually reach: unselected radios in a group carry tabindex="-1". */
+const tabStops = (panel) =>
+  [...(panel?.querySelectorAll(FOCUSABLE) || [])].filter((el) => el.tabIndex >= 0);
+
 /**
  * Accessible modal base.
  *
@@ -30,6 +34,11 @@ export function Modal({
   const theme = useTheme();
   const panelRef = useRef(null);
   const previouslyFocused = useRef(null);
+  // Read through a ref so the focus effect below runs once per opening. Callers pass inline
+  // callbacks, and the app re-renders on every timer tick: depending on `onClose` directly made each
+  // tick send focus back to the first field, mid-typing.
+  const latest = useRef({ onClose, dismissible });
+  latest.current = { onClose, dismissible };
   const generatedId = useId();
   const titleId = labelledBy || `${generatedId}-title`;
   const descriptionId = description ? `${generatedId}-desc` : undefined;
@@ -42,7 +51,7 @@ export function Modal({
     // Focus the first control the user is actually likely to want — skipping the close button,
     // which sits first in DOM order only because it lives in the header. Landing there would mean
     // a keyboard user's first Enter dismisses the dialog.
-    const candidates = [...(panel?.querySelectorAll(FOCUSABLE) || [])];
+    const candidates = tabStops(panel);
     const preferred = candidates.find((el) => !el.hasAttribute('data-modal-close'));
     (preferred || candidates[0] || panel)?.focus();
 
@@ -50,9 +59,9 @@ export function Modal({
     document.body.style.overflow = 'hidden';
 
     const onKeyDown = (event) => {
-      if (event.key === 'Escape' && dismissible) {
+      if (event.key === 'Escape' && latest.current.dismissible) {
         event.stopPropagation();
-        onClose?.();
+        latest.current.onClose?.();
         return;
       }
 
@@ -61,7 +70,7 @@ export function Modal({
       // Trap Tab within the dialog. The selector already excludes disabled controls; deliberately
       // no `offsetParent` visibility filter, which is null both in jsdom and for fixed-positioned
       // subtrees, and would collapse the trap to a single element.
-      const focusable = [...panel.querySelectorAll(FOCUSABLE)];
+      const focusable = tabStops(panel);
       if (focusable.length === 0) {
         event.preventDefault();
         return;
@@ -87,7 +96,7 @@ export function Modal({
       // Return focus where the user left it.
       previouslyFocused.current?.focus?.();
     };
-  }, [onClose, dismissible]);
+  }, []);
 
   const content = (
     <div
@@ -105,10 +114,10 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
-        className={`w-full ${size} rounded-2xl border p-6 shadow-2xl outline-none animate-slide-up ${theme.surfaceSolid} ${theme.border} ${theme.text}`}
+        className={`flex max-h-full w-full flex-col ${size} rounded-2xl border p-6 shadow-2xl outline-none animate-slide-up ${theme.surfaceSolid} ${theme.border} ${theme.text}`}
       >
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <h2 id={titleId} className={`text-xl font-bold ${theme.accent}`}>
+        <div className="mb-4 flex shrink-0 items-start justify-between gap-4">
+          <h2 id={titleId} className={`text-xl font-bold ${theme.textPrimary}`}>
             {title}
           </h2>
           {dismissible && (
@@ -124,15 +133,18 @@ export function Modal({
           )}
         </div>
 
-        {description && (
-          <p id={descriptionId} className={`mb-5 text-sm ${theme.textSecondary}`}>
-            {description}
-          </p>
-        )}
+        {/* Only the body scrolls, so the title and the buttons stay reachable on short screens. The
+            negative margin leaves room for focus rings, which overflow would otherwise clip. */}
+        <div className="-mx-6 min-h-0 overflow-y-auto overscroll-contain px-6 py-1">
+          {description && (
+            <p id={descriptionId} className={`mb-5 text-sm ${theme.textSecondary}`}>
+              {description}
+            </p>
+          )}
+          {children}
+        </div>
 
-        {children}
-
-        {footer && <div className="mt-7 flex justify-end gap-3">{footer}</div>}
+        {footer && <div className="mt-5 flex shrink-0 justify-end gap-3">{footer}</div>}
       </div>
     </div>
   );

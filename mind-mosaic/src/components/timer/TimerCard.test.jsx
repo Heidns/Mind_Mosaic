@@ -48,20 +48,8 @@ function renderCard(timer, overrides = {}) {
     onNameChange: vi.fn(),
     onSubjectChange: vi.fn(),
     onSave: vi.fn(),
-    onOpenSettings: vi.fn(),
-    onOpenTheme: vi.fn(),
-    onToggleAnalytics: vi.fn(),
-    showAnalytics: false,
-    onToggleTasks: vi.fn(),
-    showTasks: false,
-    onToggleHistory: vi.fn(),
-    showHistory: false,
-    sessionCount: 0,
-    taskStats: { total: 0, done: 0, remaining: 0, percent: 0, focusSeconds: 0 },
     activeTask: null,
     onClearActiveTask: vi.fn(),
-    isFullScreen: false,
-    onToggleFullScreen: vi.fn(),
     ...overrides,
   };
   render(
@@ -72,47 +60,10 @@ function renderCard(timer, overrides = {}) {
   return props;
 }
 
-/** The element carrying role="timer" sits inside the sizing container. */
-function clockContainer() {
-  return screen.getByRole('timer').parentElement;
-}
-
-describe('clock layout', () => {
-  it('does not reserve square space in Tracker mode, where there is no ring', () => {
-    renderCard(buildTimer(createTimersState(settings, MODES.TRACKER)));
-
-    // aspect-square forced a 300px-tall box around a single line of text, leaving a large dead
-    // gap and pushing the controls below the fold.
-    expect(clockContainer().className).not.toContain('aspect-square');
-  });
-
-  it('reserves square space in Pomodoro mode, where the ring needs it', () => {
-    renderCard(buildTimer(createTimersState(settings, MODES.POMODORO)));
-    expect(clockContainer().className).toContain('aspect-square');
-  });
-});
-
 describe('visible controls', () => {
-  it('offers analytics as a labelled control rather than a bare glyph', async () => {
-    const props = renderCard(buildTimer(createTimersState(settings)));
-
-    const button = screen.getByRole('button', { name: /^analytics/i });
-    expect(button).toBeInTheDocument();
-
-    await userEvent.click(button);
-    expect(props.onToggleAnalytics).toHaveBeenCalled();
-  });
-
-  it('offers tasks as a labelled control too', async () => {
-    const props = renderCard(buildTimer(createTimersState(settings)), {
-      taskStats: { total: 3, done: 1, remaining: 2, percent: 33, focusSeconds: 0 },
-    });
-
-    const button = screen.getByRole('button', { name: /^tasks/i });
-    expect(button).toHaveTextContent('2'); // outstanding count badge
-
-    await userEvent.click(button);
-    expect(props.onToggleTasks).toHaveBeenCalled();
+  it('drops the hours from a countdown until there are some', () => {
+    renderCard(buildTimer(createTimersState(settings, MODES.POMODORO)));
+    expect(screen.getByRole('timer')).toHaveTextContent(/^25:00$/);
   });
 
   it('names the task being worked on, and lets it be cleared', async () => {
@@ -131,48 +82,6 @@ describe('visible controls', () => {
     expect(screen.queryByText(/working on/i)).not.toBeInTheDocument();
   });
 
-  it('marks a panel toggle as expanded when its panel is open', () => {
-    renderCard(buildTimer(createTimersState(settings)), { showAnalytics: true });
-
-    // The label stays constant; open state is carried by aria-expanded rather than by relabelling,
-    // so the accessible name does not change under the user mid-interaction.
-    expect(screen.getByRole('button', { name: /^analytics/i })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
-    expect(screen.getByRole('button', { name: /^tasks/i })).toHaveAttribute(
-      'aria-expanded',
-      'false'
-    );
-  });
-
-  it('offers a history toggle so the panel is not a permanent fixture', async () => {
-    const props = renderCard(buildTimer(createTimersState(settings)), { sessionCount: 7 });
-
-    const button = screen.getByRole('button', { name: /^history/i });
-    expect(button).toHaveAccessibleName(/7 outstanding/i);
-
-    await userEvent.click(button);
-    expect(props.onToggleHistory).toHaveBeenCalled();
-  });
-
-  it('keeps a count badge out of the button name', () => {
-    renderCard(buildTimer(createTimersState(settings)), {
-      taskStats: { total: 5, done: 3, remaining: 2, percent: 60, focusSeconds: 0 },
-    });
-
-    // Regression guard: the badge used to be glued onto the front, giving "2Tasks".
-    expect(screen.getByRole('button', { name: /^tasks/i })).toBeInTheDocument();
-  });
-
-  it('gives every icon button a hover tooltip as well as an accessible name', () => {
-    renderCard(buildTimer(createTimersState(settings)));
-
-    for (const name of [/change theme/i, /enter fullscreen/i, /timer settings/i]) {
-      expect(screen.getByRole('button', { name })).toHaveAttribute('title');
-    }
-  });
-
   it('shows Pomodoro-only controls only in Pomodoro mode', () => {
     renderCard(buildTimer(createTimersState(settings, MODES.TRACKER)));
     expect(screen.queryByRole('button', { name: /skip/i })).not.toBeInTheDocument();
@@ -185,6 +94,17 @@ describe('visible controls', () => {
 });
 
 describe('mode tabs', () => {
+  it('moves between modes with the arrow keys', async () => {
+    const setMode = vi.fn();
+    renderCard(buildTimer(createTimersState(settings, MODES.TRACKER), NOW, { setMode }));
+
+    screen.getByRole('tab', { name: /tracker/i }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+
+    expect(screen.getByRole('tab', { name: /pomodoro/i })).toHaveFocus();
+    expect(setMode).toHaveBeenCalledWith(MODES.POMODORO);
+  });
+
   it('marks the visible mode as selected', () => {
     renderCard(buildTimer(createTimersState(settings, MODES.TRACKER)));
 

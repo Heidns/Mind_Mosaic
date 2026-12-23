@@ -23,6 +23,7 @@ export const hasGuestSessions = () => sessions.has();
 /* — Tasks — */
 export const loadGuestTasks = () => tasks.load();
 export const addGuestTask = (task) => tasks.add(task);
+export const restoreGuestTasks = (items) => tasks.restore(items);
 export const updateGuestTask = (docId, fields) => tasks.update(docId, fields);
 export const deleteGuestTask = (docId) => tasks.remove(docId);
 export const deleteGuestTasksWhere = (predicate) => tasks.removeWhere(predicate);

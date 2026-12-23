@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { TaskItem } from './TaskItem';
 import { PlusIcon } from '../Icons';
@@ -14,9 +14,7 @@ import {
 /**
  * Task list, ported from the standalone TaskDen prototype.
  *
- * Keeps that design's structure — stat pills, progress bar, priority left-border, tag badges,
- * filter pills — but rebuilt as React over the app's theme tokens rather than a fixed palette, and
- * backed by Firestore (or localStorage for guests) rather than its own storage silo.
+ * Uses the app's theme tokens, and is backed by Firestore (or localStorage for guests).
  */
 export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
   const theme = useTheme();
@@ -25,6 +23,17 @@ export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
   const [priority, setPriority] = useState('medium');
   const [filter, setFilter] = useState('all');
   const [error, setError] = useState(false);
+  const headingRef = useRef(null);
+
+  // The pressed button disappears with its task, which would drop keyboard focus to the page body.
+  const removeAndKeepFocus = (task) => {
+    actions.remove(task);
+    headingRef.current?.focus();
+  };
+  const clearAndKeepFocus = () => {
+    actions.clearCompleted();
+    headingRef.current?.focus();
+  };
 
   const visible = useMemo(() => filterTasks(tasks, filter), [tasks, filter]);
 
@@ -41,45 +50,32 @@ export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
     setPriority('medium');
   };
 
-  const selectClass = `rounded-lg border px-2.5 py-1.5 text-xs ${theme.inputSolid} ${theme.border} ${theme.textPrimary} focus:outline-none focus:ring-2 focus:ring-indigo-500`;
+  const selectClass = `rounded-lg border px-2.5 py-2 text-sm ${theme.inputSolid} ${theme.border} ${theme.textPrimary} focus:outline-none focus:ring-2 focus:ring-indigo-500`;
 
   return (
     <section
-      className={`z-10 w-full rounded-2xl border p-6 shadow-2xl backdrop-blur-sm md:p-8 ${theme.surface} ${theme.border}`}
+      className="w-full px-4 py-7 sm:px-8"
       aria-label="Tasks"
     >
-      <h2 className={`mb-4 text-center text-2xl font-bold ${theme.accent}`}>Tasks</h2>
-
-      {/* Stats */}
-      <div className="mb-4 flex flex-wrap justify-center gap-2">
-        {[
-          ['total', stats.total],
-          ['done', stats.done],
-          ['remaining', stats.remaining],
-        ].map(([label, value]) => (
-          <span
-            key={label}
-            className={`rounded-full px-3 py-1 text-xs ${theme.chip} ${theme.textSecondary}`}
-          >
-            <strong className={theme.textPrimary}>{value}</strong> {label}
-          </span>
-        ))}
-        {stats.focusSeconds > 0 && (
-          <span className={`rounded-full px-3 py-1 text-xs ${theme.chip} ${theme.textSecondary}`}>
-            <strong className={theme.textPrimary}>{formatDuration(stats.focusSeconds)}</strong>{' '}
-            focused
-          </span>
-        )}
-      </div>
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        className={`mb-4 text-4xl font-semibold ${theme.textPrimary}`}
+      >
+        Tasks
+      </h2>
 
       {/* Progress */}
-      <div className="mb-5">
-        <div className={`mb-1.5 flex justify-between text-xs ${theme.textMuted}`}>
-          <span>Progress</span>
-          <span>{stats.percent}%</span>
+      <div className="mb-6">
+        <div className={`mb-2 flex justify-between gap-3 text-base ${theme.textSecondary}`}>
+          <span>
+            {`${stats.done} of ${stats.total} done`}
+            {stats.focusSeconds > 0 && ` · ${formatDuration(stats.focusSeconds)} of focus`}
+          </span>
+          <span className="tabular-nums">{stats.percent}%</span>
         </div>
         <div
-          className={`h-1.5 overflow-hidden rounded-full ${theme.chip}`}
+          className={`h-3 overflow-hidden rounded-sm ${theme.chip}`}
           role="progressbar"
           aria-valuenow={stats.percent}
           aria-valuemin={0}
@@ -87,8 +83,8 @@ export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
           aria-label="Tasks completed"
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-indigo-400 to-indigo-600 transition-all duration-500"
-            style={{ width: `${stats.percent}%` }}
+            className="h-full origin-left bg-indigo-500 transition-transform duration-500"
+            style={{ transform: `scaleX(${stats.percent / 100})` }}
           />
         </div>
       </div>
@@ -102,18 +98,19 @@ export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
           <input
             id="task-text"
             type="text"
+            autoComplete="off"
             maxLength={120}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="What needs to be done?"
             aria-invalid={error}
-            className={`flex-1 rounded-lg border p-2.5 text-sm ${theme.input} ${
+            className={`min-w-0 flex-1 rounded-lg border p-3 text-base ${theme.input} ${
               error ? 'border-red-500' : theme.border
             } ${theme.textPrimary} ${theme.placeholder} focus:outline-none focus:ring-2 focus:ring-indigo-500`}
           />
           <button
             type="submit"
-            className="flex shrink-0 items-center gap-1 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
+            className="flex shrink-0 items-center gap-1 rounded-lg bg-indigo-600 px-5 text-base font-semibold text-white transition-colors hover:bg-indigo-700"
           >
             <PlusIcon />
             Add
@@ -154,7 +151,7 @@ export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
           </select>
 
           {error && (
-            <span role="alert" className="ml-auto text-xs text-red-400">
+            <span role="alert" className={`ml-auto text-sm ${theme.danger}`}>
               Task cannot be empty
             </span>
           )}
@@ -169,9 +166,9 @@ export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
             type="button"
             onClick={() => setFilter(f.value)}
             aria-pressed={filter === f.value}
-            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-md px-3 py-2 text-sm font-semibold transition-colors ${
               filter === f.value
-                ? 'bg-indigo-600 text-white'
+                ? theme.selected
                 : `${theme.chip} ${theme.textSecondary} ${theme.hoverSurface}`
             }`}
           >
@@ -181,8 +178,8 @@ export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
         {stats.done > 0 && (
           <button
             type="button"
-            onClick={actions.clearCompleted}
-            className={`ml-auto rounded-full border px-3 py-1 text-xs transition-colors ${theme.border} ${theme.textMuted} hover:border-red-500 hover:bg-red-600 hover:text-white`}
+            onClick={clearAndKeepFocus}
+            className={`ml-auto rounded-md px-3 py-2 text-sm transition-colors ${theme.textSecondary} ${theme.hoverSurface} ${theme.hoverText}`}
           >
             Clear completed
           </button>
@@ -193,11 +190,11 @@ export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
       {loading ? (
         <p className={`py-6 text-center text-sm ${theme.textMuted}`}>Loading your tasks…</p>
       ) : visible.length === 0 ? (
-        <div className="py-8 text-center">
-          <p className={`text-sm ${theme.textMuted}`}>{emptyMessage(filter, tasks.length)}</p>
+        <div className="py-8">
+          <p className={`text-lg ${theme.textMuted}`}>{emptyMessage(filter, tasks.length)}</p>
         </div>
       ) : (
-        <ul className="max-h-96 space-y-2 overflow-y-auto pr-1">
+        <ul>
           {visible.map((task) => (
             <TaskItem
               key={task.docId}
@@ -205,7 +202,7 @@ export function TaskPanel({ tasks, loading, stats, activeTask, actions }) {
               isActive={activeTask?.docId === task.docId}
               onToggle={actions.toggle}
               onEdit={actions.edit}
-              onDelete={actions.remove}
+              onDelete={removeAndKeepFocus}
               onSetActive={actions.setActive}
             />
           ))}

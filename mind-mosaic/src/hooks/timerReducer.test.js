@@ -189,6 +189,195 @@ describe('cycle progression', () => {
   });
 });
 
+// =========================================================================
+// WHITE-BOX TESTING: CONTROL FLOW TESTING (Control Flow Graph & Branch Coverage)
+// =========================================================================
+describe('WHITE-BOX: Control Flow Testing (timerReducer State Machine)', () => {
+  // WHITE-BOX (Control Flow - Branch Coverage):
+  // Decision Point in nextPhase(): !isBreakPhase(state.phase)
+  // Branch A [TRUE]: Current phase is WORK -> evaluate cycle count for Short vs Long Break
+  // Branch B [FALSE]: Current phase is BREAK (Short or Long) -> unconditionally transition to WORK
+
+  it('// WHITE-BOX: Control Flow (Branch Coverage) - Branch A1: Pomodoro -> Short Break for cycles 1, 2, and 3', () => {
+    // Condition: !isBreakPhase('work') is TRUE.
+    // Sub-condition: (completed + 1) % interval !== 0 (e.g. 1 % 4 !== 0, 2 % 4 !== 0, 3 % 4 !== 0)
+    for (let completed = 0; completed < 3; completed += 1) {
+      const state = { ...createInitialState(MODES.POMODORO, settings), completedPomodoros: completed };
+      const outcome = nextPhase(state, settings);
+      expect(outcome).toBe(PHASES.SHORT_BREAK);
+    }
+  });
+
+  it('// WHITE-BOX: Control Flow (Branch Coverage) - Branch A2: Pomodoro -> Long Break after exactly 4 completed cycles', () => {
+    // Condition: !isBreakPhase('work') is TRUE.
+    // Sub-condition: (completed + 1) % interval === 0 -> 4 % 4 === 0, evaluates TRUE -> PHASES.LONG_BREAK
+    const stateAtCycle3 = { ...createInitialState(MODES.POMODORO, settings), completedPomodoros: 3 };
+    expect(nextPhase(stateAtCycle3, settings)).toBe(PHASES.LONG_BREAK);
+
+    // Also verify subsequent 4-cycle interval (8th Pomodoro cycle)
+    const stateAtCycle7 = { ...createInitialState(MODES.POMODORO, settings), completedPomodoros: 7 };
+    expect(nextPhase(stateAtCycle7, settings)).toBe(PHASES.LONG_BREAK);
+  });
+
+  it('// WHITE-BOX: Control Flow (Branch Coverage) - Branch B: Break -> Work for both SHORT_BREAK and LONG_BREAK', () => {
+    // Condition: !isBreakPhase(phase) is FALSE. Path immediately returns PHASES.WORK.
+    const shortBreakState = {
+      ...createInitialState(MODES.POMODORO, settings),
+      phase: PHASES.SHORT_BREAK,
+      completedPomodoros: 1,
+    };
+    expect(nextPhase(shortBreakState, settings)).toBe(PHASES.WORK);
+
+    const longBreakState = {
+      ...createInitialState(MODES.POMODORO, settings),
+      phase: PHASES.LONG_BREAK,
+      completedPomodoros: 4,
+    };
+    expect(nextPhase(longBreakState, settings)).toBe(PHASES.WORK);
+  });
+
+  // WHITE-BOX (Control Flow - Multiple Condition Coverage):
+  // Decision Point in ADVANCE action:
+  // Predicate: wasWork && action.countCompletion !== false
+  // Condition 1: wasWork (boolean)
+  // Condition 2: action.countCompletion !== false (boolean)
+
+  it('// WHITE-BOX: Control Flow (Multiple Condition Coverage) - ADVANCE completion counter branches', () => {
+    // Condition combo 1: [TRUE, TRUE] -> wasWork = true, countCompletion = true -> increments counter
+    let state = createInitialState(MODES.POMODORO, settings);
+    let nextState = timerReducer(state, {
+      type: 'ADVANCE',
+      now: T0,
+      settings,
+      countCompletion: true,
+    });
+    expect(nextState.completedPomodoros).toBe(1);
+
+    // Condition combo 2: [TRUE, FALSE] -> wasWork = true, countCompletion = false -> does NOT increment
+    state = createInitialState(MODES.POMODORO, settings);
+    nextState = timerReducer(state, {
+      type: 'ADVANCE',
+      now: T0,
+      settings,
+      countCompletion: false,
+    });
+    expect(nextState.completedPomodoros).toBe(0);
+
+    // Condition combo 3: [FALSE, TRUE] -> wasWork = false (break), countCompletion = true -> does NOT increment
+    state = { ...createInitialState(MODES.POMODORO, settings), phase: PHASES.SHORT_BREAK, completedPomodoros: 1 };
+    nextState = timerReducer(state, {
+      type: 'ADVANCE',
+      now: T0,
+      settings,
+      countCompletion: true,
+    });
+    expect(nextState.completedPomodoros).toBe(1);
+
+    // Condition combo 4: [FALSE, FALSE] -> wasWork = false (break), countCompletion = false -> does NOT increment
+    state = { ...createInitialState(MODES.POMODORO, settings), phase: PHASES.LONG_BREAK, completedPomodoros: 4 };
+    nextState = timerReducer(state, {
+      type: 'ADVANCE',
+      now: T0,
+      settings,
+      countCompletion: false,
+    });
+    expect(nextState.completedPomodoros).toBe(4);
+  });
+
+  // WHITE-BOX (Control Flow - Decision / Branch Coverage):
+  // Predicate: action.phase ?? nextPhase(state, action.settings)
+  it('// WHITE-BOX: Control Flow (Branch Coverage) - ADVANCE handles explicit phase override vs automatic nextPhase branch', () => {
+    const state = createInitialState(MODES.POMODORO, settings);
+
+    // Branch 1: action.phase is provided (override taken)
+    const overridden = timerReducer(state, {
+      type: 'ADVANCE',
+      now: T0,
+      settings,
+      phase: PHASES.LONG_BREAK,
+    });
+    expect(overridden.phase).toBe(PHASES.LONG_BREAK);
+
+    // Branch 2: action.phase is nullish (delegates to nextPhase state machine)
+    const automated = timerReducer(state, {
+      type: 'ADVANCE',
+      now: T0,
+      settings,
+    });
+    expect(automated.phase).toBe(PHASES.SHORT_BREAK);
+  });
+
+  // WHITE-BOX (Control Flow - Decision / Branch Coverage):
+  // Predicate: Boolean(action.autoStart) drives running and startedAt
+  it('// WHITE-BOX: Control Flow (Branch Coverage) - ADVANCE handles autoStart=true vs autoStart=false', () => {
+    const state = createInitialState(MODES.POMODORO, settings);
+
+    // Branch 1: autoStart is truthy -> running = true, startedAt = action.now
+    const autoStarted = timerReducer(state, {
+      type: 'ADVANCE',
+      now: T0,
+      settings,
+      autoStart: true,
+    });
+    expect(autoStarted.running).toBe(true);
+    expect(autoStarted.startedAt).toBe(T0);
+
+    // Branch 2: autoStart is falsy -> running = false, startedAt = null
+    const idleNext = timerReducer(state, {
+      type: 'ADVANCE',
+      now: T0,
+      settings,
+      autoStart: false,
+    });
+    expect(idleNext.running).toBe(false);
+    expect(idleNext.startedAt).toBeNull();
+  });
+
+  // WHITE-BOX (Control Flow - Multiple Condition Coverage):
+  // SYNC_SETTINGS Predicate: if (state.running || state.mode !== MODES.POMODORO) return state;
+  it('// WHITE-BOX: Control Flow (Condition Coverage) - SYNC_SETTINGS truth-table branches', () => {
+    // Condition 1: running: true, mode: POMODORO (TRUE || FALSE = TRUE) -> branch returns state untouched
+    const runningPomodoro = { ...createInitialState(MODES.POMODORO, settings), running: true };
+    expect(
+      timerReducer(runningPomodoro, { type: 'SYNC_SETTINGS', settings: { ...settings, work: 45 } })
+    ).toBe(runningPomodoro);
+
+    // Condition 2: running: false, mode: TRACKER (FALSE || TRUE = TRUE) -> branch returns state untouched
+    const pausedTracker = createInitialState(MODES.TRACKER, settings);
+    expect(
+      timerReducer(pausedTracker, { type: 'SYNC_SETTINGS', settings: { ...settings, work: 45 } })
+    ).toBe(pausedTracker);
+
+    // Condition 3: running: true, mode: TRACKER (TRUE || TRUE = TRUE) -> branch returns state untouched
+    const runningTracker = { ...createInitialState(MODES.TRACKER, settings), running: true };
+    expect(
+      timerReducer(runningTracker, { type: 'SYNC_SETTINGS', settings: { ...settings, work: 45 } })
+    ).toBe(runningTracker);
+
+    // Condition 4: running: false, mode: POMODORO (FALSE || FALSE = FALSE) -> executes re-target branch
+    const pausedPomodoro = createInitialState(MODES.POMODORO, settings);
+    const updated = timerReducer(pausedPomodoro, {
+      type: 'SYNC_SETTINGS',
+      settings: { ...settings, work: 45 },
+    });
+    expect(updated.targetMs).toBe(45 * MIN);
+  });
+
+  // WHITE-BOX (Control Flow - Branch Coverage):
+  // RESET_PHASE targetMs branch: state.mode === MODES.POMODORO ? phaseDurationMs(...) : 0
+  it('// WHITE-BOX: Control Flow (Branch Coverage) - RESET_PHASE targetMs branch for Pomodoro vs Tracker', () => {
+    // Branch 1: Pomodoro mode recomputes targetMs
+    const pomo = createInitialState(MODES.POMODORO, settings);
+    const resetPomo = timerReducer(pomo, { type: 'RESET_PHASE', settings });
+    expect(resetPomo.targetMs).toBe(25 * MIN);
+
+    // Branch 2: Tracker mode zeroes targetMs
+    const tracker = createInitialState(MODES.TRACKER, settings);
+    const resetTracker = timerReducer(tracker, { type: 'RESET_PHASE', settings });
+    expect(resetTracker.targetMs).toBe(0);
+  });
+});
+
 describe('settings changes', () => {
   it('re-targets the current phase while paused', () => {
     let state = createInitialState(MODES.POMODORO, settings);

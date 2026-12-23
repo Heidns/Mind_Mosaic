@@ -14,7 +14,7 @@ export default defineConfig({
         description:
           'A dual-mode focus tracker combining a Pomodoro timer with an open-ended stopwatch.',
         theme_color: '#4f46e5',
-        background_color: '#0f172a',
+        background_color: '#12122e',
         display: 'standalone',
         start_url: '/',
         icons: [

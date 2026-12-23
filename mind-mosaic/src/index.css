@@ -2,7 +2,26 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: 'Figtree';
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('./assets/fonts/figtree-latin.woff2') format('woff2');
+}
+
 @layer base {
+  html {
+    color-scheme: dark;
+    background-color: #12122e;
+  }
+
+  button,
+  a,
+  summary {
+    touch-action: manipulation;
+  }
+
   body {
     margin: 0;
     -webkit-font-smoothing: antialiased;
@@ -28,6 +47,114 @@
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border-width: 0;
+  }
+}
+
+/* Tiles settle into place when they first appear. */
+.mosaic-tile {
+  animation: lay-tile 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes lay-tile {
+  from {
+    transform: translateY(-10px) rotate(-5deg) scale(0.8);
+  }
+}
+
+/*
+  The timer screen. It sizes itself from its own width, not the window's, so the clock gives way
+  smoothly when a side panel opens.
+*/
+.stage {
+  container-type: inline-size;
+}
+.stage-inset {
+  padding-inline: clamp(1rem, 4cqi, 4.5rem);
+}
+.stage-clock {
+  font-size: min(35cqi, 32svh);
+  font-weight: 560;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  margin-left: -0.05em;
+}
+.stage-clock.is-long {
+  font-size: min(20.5cqi, 32svh);
+}
+.stage-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-block: 1rem 1.25rem;
+}
+.stage-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+.stage-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem clamp(1.25rem, 4cqi, 4rem);
+  padding-bottom: 1.25rem;
+}
+.stage-task {
+  grid-column: 1 / -1;
+}
+.stage-phase {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+@container (min-width: 600px) {
+  .stage-fields {
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    padding-bottom: 1.75rem;
+  }
+  .stage-task {
+    grid-column: auto;
+  }
+}
+@container (min-width: 860px) {
+  .stage-row {
+    flex-direction: row;
+    align-items: end;
+    justify-content: space-between;
+    padding-block: 0.75rem 1.75rem;
+  }
+  .stage-clock {
+    font-size: min(23cqi, 38svh);
+  }
+  .stage-clock.is-long {
+    font-size: min(15cqi, 38svh);
+  }
+  .stage-controls {
+    flex: none;
+    width: 15.5rem;
+    padding-bottom: 1.4cqi;
+  }
+}
+
+.wall-places {
+  transition: fill 500ms;
+}
+.wall-tile {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lay-tile 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: fill 500ms;
+}
+
+/* A panel slides in from the side it lives on. */
+.panel-in {
+  animation: panel-in 450ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes panel-in {
+  from {
+    transform: translateX(2.5rem);
+    opacity: 0;
   }
 }
 
