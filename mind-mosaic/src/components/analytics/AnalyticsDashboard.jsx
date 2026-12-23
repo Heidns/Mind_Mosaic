@@ -151,7 +151,7 @@ export function AnalyticsDashboard({ sessions }) {
             minuteWidth={2.6}
           />
           <p className={`mt-4 text-base ${theme.textSecondary}`}>
-            Each tile is a session. Wider is longer, colour is the subject, faded was low focus.
+            Each tile is a session. Wider is longer, colour is the topic, faded was low focus.
           </p>
         </Block>
       </div>
@@ -229,7 +229,7 @@ export function AnalyticsDashboard({ sessions }) {
           </Chart>
         </Block>
 
-        <Block title="Time by subject">
+        <Block title="Time by topic">
           <SubjectBars subjects={subjects} />
         </Block>
 

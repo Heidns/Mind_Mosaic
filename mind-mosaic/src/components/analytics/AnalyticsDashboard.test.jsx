@@ -60,7 +60,7 @@ describe('AnalyticsDashboard', () => {
     renderDashboard(sessions);
 
     expect(screen.getByText(/focus minutes/i)).toBeInTheDocument();
-    expect(screen.getByText(/time by subject/i)).toBeInTheDocument();
+    expect(screen.getByText(/time by topic/i)).toBeInTheDocument();
     expect(screen.getByText(/high-focus rate/i)).toBeInTheDocument();
     expect(screen.getByText(/consistency/i)).toBeInTheDocument();
 

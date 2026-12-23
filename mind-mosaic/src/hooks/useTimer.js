@@ -78,7 +78,11 @@ export function useTimer({ settings, onPhaseEnd }) {
 
   /** Build an action creator that targets a specific mode, or the visible one by default. */
   const send = useCallback((type, extra = {}) => {
-    dispatch({ type, now: Date.now(), settings: settingsRef.current, ...extra });
+    // The clock only ticks while a timer runs, so `now` is stale by the time one is started. Moving
+    // it with the action keeps the two together; otherwise one frame is drawn from before the start.
+    const at = Date.now();
+    setNow(at);
+    dispatch({ type, now: at, settings: settingsRef.current, ...extra });
   }, []);
 
   const start = useCallback((mode) => send('START', { mode }), [send]);

@@ -135,7 +135,7 @@ export function PullBack({ sessions }) {
     },
     {
       title: 'A week starts to take shape.',
-      text: 'Colour is the subject. Wider tiles are longer sessions.',
+      text: 'Colour is the topic. Wider tiles are longer sessions.',
     },
     {
       title: 'A term shows how you work.',

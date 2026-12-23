@@ -67,7 +67,7 @@ const Laid = memo(function Laid({ tiles, count, pours }) {
   return tiles.slice(0, count).map((tile, i) => (
     <path
       key={i}
-      className="wall-tile"
+      className="wall-minute"
       d={outline(tile.left, tile.right, tile.top, tile.bottom)}
       fill={pours[Math.floor(hash(i, 5) * pours.length)]}
     />
@@ -144,7 +144,7 @@ export function DayWall({ timer, subject, sessions, children }) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <div ref={boxRef} className="relative min-h-[15rem] flex-1 overflow-hidden">
+      <div ref={boxRef} className="relative min-h-[13rem] flex-1 overflow-hidden">
         <svg
           role="img"
           aria-label={`${summary} ${whole} minute${whole === 1 ? '' : 's'} laid in the current ${timer.isBreak ? 'break' : 'session'}.`}
@@ -152,18 +152,21 @@ export function DayWall({ timer, subject, sessions, children }) {
           viewBox={`0 0 ${size.width} ${size.height}`}
           preserveAspectRatio="none"
         >
-          <g fill={colour} className="wall-places">
-            {places.map((d, i) => (
-              <path key={i} d={d} opacity={0.17 + i * 0.04} />
-            ))}
+          {/* A new phase is a new wall. Without the key, the old one's colours fade into its places. */}
+          <g key={`${timer.state.mode}-${timer.state.phase}`}>
+            <g fill={colour} className="wall-places">
+              {places.map((d, i) => (
+                <path key={i} d={d} opacity={0.17 + i * 0.04} />
+              ))}
+            </g>
+            <Laid tiles={bed} count={whole} pours={pours} />
+            {next && part > 0 && (
+              <path
+                d={outline(next.left, next.left + (next.right - next.left) * part, next.top, next.bottom)}
+                fill={pours[Math.floor(hash(whole, 5) * 4)]}
+              />
+            )}
           </g>
-          <Laid tiles={bed} count={whole} pours={pours} />
-          {next && part > 0 && (
-            <path
-              d={outline(next.left, next.left + (next.right - next.left) * part, next.top, next.bottom)}
-              fill={pours[Math.floor(hash(whole, 5) * 4)]}
-            />
-          )}
           {day.map(({ session, d }) => (
             <path
               key={session.docId}

@@ -2,6 +2,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { formatTime } from '../../utils/formatTime';
 import { handleRovingKeys } from '../../utils/rovingFocus';
 import { MODES, PHASE_LABELS, displaySeconds, elapsedMs } from '../../hooks/timerReducer';
+import { PomodoroGuide } from './PomodoroGuide';
 import { PlayIcon, PauseIcon, FlagIcon, SkipIcon, ResetIcon, CloseIcon } from '../Icons';
 
 /** The clock, at the size of the thing you came for, with what it is timing written under it. */
@@ -15,6 +16,7 @@ export function TimerCard({
   activeTask,
   onClearActiveTask,
   aside,
+  intervals,
 }) {
   const theme = useTheme();
   const { state, timers, now, seconds, isBreak, actions } = timer;
@@ -40,7 +42,7 @@ export function TimerCard({
           role="tablist"
           aria-label="Timer mode"
           onKeyDown={handleRovingKeys}
-          className="-ml-3 flex"
+          className={`flex w-full gap-1 rounded-lg p-1 sm:w-auto ${theme.chip}`}
         >
           {[
             { id: MODES.TRACKER, label: 'Tracker' },
@@ -59,15 +61,15 @@ export function TimerCard({
                 aria-selected={selected}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => actions.setMode(tab.id)}
-                className={`flex min-h-[2.75rem] items-center gap-2 rounded-md px-3 text-lg font-semibold underline-offset-8 transition-colors ${
+                className={`flex min-h-[3.5rem] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 text-lg font-semibold transition-colors sm:min-w-[11rem] sm:px-6 ${
                   selected
-                    ? `underline decoration-indigo-500 decoration-[3px] ${theme.textPrimary}`
-                    : `${theme.textMuted} ${theme.hoverText}`
+                    ? theme.raised
+                    : `${theme.textSecondary} ${theme.hoverSurface} ${theme.hoverText}`
                 }`}
               >
                 {tab.label}
                 {!selected && !idle && (
-                  <span className="text-base tabular-nums">{formatTime(tabSeconds)}</span>
+                  <span className="text-sm tabular-nums sm:text-base">{formatTime(tabSeconds)}</span>
                 )}
                 {!selected && tabTimer.running && (
                   <span className="sr-only-text">(running in the background)</span>
@@ -165,7 +167,7 @@ export function TimerCard({
             id="session-name"
             type="text"
             autoComplete="off"
-            placeholder="Chapter 5 reading…"
+            placeholder="e.g. Essay draft"
             value={sessionName}
             onChange={(e) => onNameChange(e.target.value)}
             className={inputClass}
@@ -173,13 +175,13 @@ export function TimerCard({
         </div>
         <div>
           <label htmlFor="session-subject" className={labelClass}>
-            Subject
+            Topic
           </label>
           <input
             id="session-subject"
             type="text"
             autoComplete="off"
-            placeholder="Physics…"
+            placeholder="e.g. History"
             value={subjectTag}
             onChange={(e) => onSubjectChange(e.target.value)}
             className={inputClass}
@@ -205,6 +207,8 @@ export function TimerCard({
           </div>
         )}
       </div>
+
+      {isPomodoro && intervals && <PomodoroGuide intervals={intervals} />}
     </section>
   );
 }

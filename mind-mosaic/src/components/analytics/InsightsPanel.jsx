@@ -39,7 +39,7 @@ export function InsightsPanel({ sessions }) {
     return (
       <div className={`border-y py-6 ${theme.border}`}>
         <p className={`text-lg ${theme.textSecondary}`}>
-          No strong patterns yet — your focus is fairly consistent across subjects and times of day.
+          No strong patterns yet — your focus is fairly consistent across topics and times of day.
         </p>
       </div>
     );

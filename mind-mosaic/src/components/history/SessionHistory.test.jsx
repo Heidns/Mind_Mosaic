@@ -161,7 +161,7 @@ describe('SessionItem editing', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /edit old/i }));
     await userEvent.clear(screen.getByRole('textbox', { name: /session name/i }));
-    await userEvent.clear(screen.getByRole('textbox', { name: /subject/i }));
+    await userEvent.clear(screen.getByRole('textbox', { name: /topic/i }));
     await userEvent.click(screen.getByRole('button', { name: /save changes/i }));
 
     expect(onEdit).toHaveBeenCalledWith(

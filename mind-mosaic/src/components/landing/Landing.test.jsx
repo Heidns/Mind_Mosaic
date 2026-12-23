@@ -70,8 +70,8 @@ describe('the demos', () => {
     vi.useFakeTimers();
     try {
       setup();
-      // The theme preview further down holds a second, inert Subject field.
-      fireEvent.change(screen.getAllByLabelText('Subject')[0], { target: { value: 'Law' } });
+      // The theme preview further down holds a second, inert topic field.
+      fireEvent.change(screen.getAllByLabelText('Topic')[0], { target: { value: 'Law' } });
       fireEvent.click(screen.getByRole('button', { name: 'Start the timer' }));
       act(() => vi.advanceTimersByTime(12_000));
       fireEvent.click(screen.getByRole('button', { name: 'Stop the timer' }));

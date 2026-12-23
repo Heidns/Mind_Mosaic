@@ -24,7 +24,7 @@ Deployed on Vercel from `main`. Starting as a guest needs no sign-up — guest s
 
 ### The mosaic
 
-Every session becomes a tile: its width is the length, its colour is the subject, and it fades if
+Every session becomes a tile: its width is the length, its colour is the topic, and it fades if
 you rated it low focus. While a timer runs, the wall under the clock gains one tile a minute, laid on
 top of the sessions already finished that day. The same tiles lead the history and the analytics.
 
@@ -45,16 +45,18 @@ the countdown runs in a **Web Worker** with reconciliation on `visibilitychange`
 timer that stays accurate — and an alarm that fires on time — even when the tab has been in the
 background for hours.
 
+The Pomodoro screen explains the method, using your own interval lengths.
+
 Breaks can be paused, restarted, or skipped. Skipping doesn't cost you your Pomodoro count.
 
 ### Focus analytics
 
-Every session records duration, subject, focus rating, type, and timestamp. The dashboard turns that
+Every session records duration, topic, focus rating, type, and timestamp. The dashboard turns that
 into:
 
 - A mosaic of your last 150 sessions
 - Daily focus minutes over a trailing two weeks
-- Time distribution by subject
+- Time distribution by topic
 - High-focus rate trending over time
 - A 13-week consistency heatmap with quartile-scaled intensity
 - Current and longest streak
@@ -86,7 +88,7 @@ it to mean something. No AI API, no key, no per-request cost, and it works offli
 - Live Firestore sync — history updates across open tabs without a refresh
 - Inline editing, delete with confirmation, paginated history
 - Grouped by day, each session led by its tile
-- Search by name or subject, filter by focus level
+- Search by name or topic, filter by focus level
 
 ### Authentication
 
@@ -258,7 +260,7 @@ Sessions are stored per user at:
 | `date` | string | ISO 8601 timestamp |
 | `type` | string | `"Pomodoro"` or `"Tracker"` |
 | `name` | string | Defaults to `"Untitled Session"` / `"Pomodoro Session"` |
-| `subject` | string | Defaults to `"General"` |
+| `subject` | string | The topic. Defaults to `"General"` |
 | `focusLevel` | string | `"high"` or `"low"` |
 | `createdAt` | timestamp | Server-side, authoritative |
 
@@ -297,7 +299,7 @@ millisecond cannot collide.
 npm test
 ```
 
-**245 tests across 20 files**, covering:
+**251 tests across 21 files**, covering:
 
 - the timer state machine — phase transitions, pause accumulation, independent per-mode state, and
   correct behaviour when a tick arrives late from a throttled background tab

@@ -125,7 +125,7 @@ export function SessionHistory({
           id="session-search"
           type="search"
           autoComplete="off"
-          placeholder="Find a session by name or subject…"
+          placeholder="Find a session by name or topic…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           className={`w-full rounded-lg border p-3 pl-10 ${theme.input} ${theme.border} ${theme.textPrimary} ${theme.placeholder} focus:outline-none focus:ring-2 focus:ring-indigo-500`}

@@ -93,6 +93,29 @@ describe('visible controls', () => {
   });
 });
 
+describe('session details', () => {
+  it('shows an example of what goes in the name and topic', () => {
+    renderCard(buildTimer(createTimersState(settings)));
+    expect(screen.getByRole('textbox', { name: 'Session name' })).toHaveAttribute('placeholder', 'e.g. Essay draft');
+    expect(screen.getByRole('textbox', { name: 'Topic' })).toHaveAttribute('placeholder', 'e.g. History');
+  });
+});
+
+describe('Pomodoro guide', () => {
+  const intervals = { work: 50, shortBreak: 10, longBreak: 30, longBreakInterval: 3 };
+
+  it('explains the method with the lengths that are actually set', () => {
+    renderCard(buildTimer(createTimersState(settings, MODES.POMODORO)), { intervals });
+    expect(screen.getByText('50 min of work, then a 10 min break.')).toBeInTheDocument();
+    expect(screen.getByText(/after 3 work sessions, take a longer 30 min break/i)).toBeInTheDocument();
+  });
+
+  it('stays out of the Tracker', () => {
+    renderCard(buildTimer(createTimersState(settings, MODES.TRACKER)), { intervals });
+    expect(screen.queryByText('How Pomodoro works')).not.toBeInTheDocument();
+  });
+});
+
 describe('mode tabs', () => {
   it('moves between modes with the arrow keys', async () => {
     const setMode = vi.fn();

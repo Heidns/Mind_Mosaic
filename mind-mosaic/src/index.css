@@ -96,6 +96,7 @@
 }
 .stage-fields {
   display: grid;
+  align-items: end;
   grid-template-columns: 1fr 1fr;
   gap: 1rem clamp(1.25rem, 4cqi, 4rem);
   padding-bottom: 1.25rem;
@@ -125,7 +126,7 @@
     padding-block: 0.75rem 1.75rem;
   }
   .stage-clock {
-    font-size: min(23cqi, 38svh);
+    font-size: min(23cqi, 33svh);
   }
   .stage-clock.is-long {
     font-size: min(15cqi, 38svh);
@@ -137,14 +138,14 @@
   }
 }
 
-.wall-places {
+.wall-places,
+.wall-minute {
   transition: fill 500ms;
 }
 .wall-tile {
   transform-box: fill-box;
   transform-origin: center;
   animation: lay-tile 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  transition: fill 500ms;
 }
 
 /* A panel slides in from the side it lives on. */

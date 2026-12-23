@@ -52,7 +52,7 @@ export function SessionItem({ session, share = 1, onSave, onDelete }) {
           />
 
           <label className="sr-only-text" htmlFor={`subject-${session.docId}`}>
-            Subject
+            Topic
           </label>
           <input
             id={`subject-${session.docId}`}
@@ -124,7 +124,7 @@ export function SessionItem({ session, share = 1, onSave, onDelete }) {
   return (
     <li className="flex items-start gap-1 py-2.5">
       <div className="min-w-0 flex-1">
-        {/* The same tile it has on the wall: length is time, colour is the subject. */}
+        {/* The same tile it has on the wall: length is time, colour is the topic. */}
         <span
           aria-hidden="true"
           className="mosaic-tile mb-2 block h-4 min-w-[0.75rem] rounded-sm"
