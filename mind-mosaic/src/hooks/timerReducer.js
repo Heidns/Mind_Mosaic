@@ -48,9 +48,10 @@ export function createInitialState(mode, settings) {
   };
 }
 
-/** Total active time so far, in ms. Pause-safe: paused time is excluded. */
+/** Total active time so far, in ms. Paused time is excluded, and it never runs backwards. */
 export function elapsedMs(state, now) {
-  return state.accumulatedMs + (state.running && state.startedAt ? now - state.startedAt : 0);
+  const current = state.running && state.startedAt ? Math.max(0, now - state.startedAt) : 0;
+  return state.accumulatedMs + current;
 }
 
 /** Time left in the current Pomodoro phase, in ms. Always 0 in tracker mode. */

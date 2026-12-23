@@ -76,7 +76,7 @@ export function LayATile({ laid, onLay, onReset }) {
 
       <div className="lp-lay-controls">
         <label>
-          Subject
+          Topic
           <input
             type="text"
             name="demo-subject"

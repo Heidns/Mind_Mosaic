@@ -326,6 +326,7 @@ function Workspace({ auth, preferencesApi }) {
                 onNameChange={setSessionName}
                 onSubjectChange={setSubjectTag}
                 onSave={handleSaveTracker}
+                intervals={preferences}
                 activeTask={activeTask}
                 onClearActiveTask={() => handleSetActiveTask(null)}
                 aside={

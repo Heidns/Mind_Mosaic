@@ -19,12 +19,12 @@ const wall = (props) =>
 
 it('lays one tile for each whole minute', () => {
   const container = wall({ timer: tracker(3 * 60 + 20) });
-  expect(container.querySelectorAll('.wall-tile')).toHaveLength(3);
+  expect(container.querySelectorAll('.wall-minute')).toHaveLength(3);
   expect(screen.getByRole('img', { name: /3 minutes laid in the current session/i })).toBeInTheDocument();
 });
 
 it('keeps going past an hour', () => {
-  expect(wall({ timer: tracker(75 * 60) }).querySelectorAll('.wall-tile')).toHaveLength(75);
+  expect(wall({ timer: tracker(75 * 60) }).querySelectorAll('.wall-minute')).toHaveLength(75);
 });
 
 it('finishes a countdown with every tile laid', () => {
@@ -34,7 +34,7 @@ it('finishes a countdown with every tile laid', () => {
     progress: 1,
     isBreak: false,
   };
-  expect(wall({ timer }).querySelectorAll('.wall-tile')).toHaveLength(25);
+  expect(wall({ timer }).querySelectorAll('.wall-minute')).toHaveLength(25);
 });
 
 it('rests on the sessions finished today, and only those', () => {
