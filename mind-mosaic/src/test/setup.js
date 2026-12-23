@@ -27,3 +27,6 @@ if (!global.ResizeObserver) {
     disconnect() {}
   };
 }
+
+// jsdom has no canvas. Returning null is what a browser without 2D support does.
+HTMLCanvasElement.prototype.getContext = () => null;

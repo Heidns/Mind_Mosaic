@@ -5,6 +5,7 @@ import {
   updateTask,
   deleteTask,
   deleteTasks,
+  restoreTasks,
   addFocusTime,
   makeTask,
 } from '../services/tasks';
@@ -14,6 +15,7 @@ import {
   updateGuestTask,
   deleteGuestTask,
   deleteGuestTasksWhere,
+  restoreGuestTasks,
 } from '../services/guestStore';
 
 /**
@@ -157,6 +159,25 @@ export function useTasks(user, { onError } = {}) {
     }
   }, [uid, isGuest, tasks, onError]);
 
+  /** Undo for `remove` and `clearCompleted`. */
+  const restore = useCallback(
+    async (removed) => {
+      if (!uid || removed.length === 0) return;
+      if (isGuest) {
+        restoreGuestTasks(removed);
+        setTasks(loadGuestTasks());
+        return;
+      }
+      try {
+        await restoreTasks(uid, removed);
+      } catch (err) {
+        console.error('[Mind Mosaic] Could not restore tasks:', err);
+        onError?.('Could not undo that. Check your connection and try again.');
+      }
+    },
+    [uid, isGuest, onError]
+  );
+
   /** Credit a finished focus session to a task. */
   const logFocus = useCallback(
     async (docId, seconds) => {
@@ -197,6 +218,6 @@ export function useTasks(user, { onError } = {}) {
     tasks,
     loading,
     stats,
-    actions: { add, edit, toggle, remove, clearCompleted, logFocus },
+    actions: { add, edit, toggle, remove, clearCompleted, restore, logFocus },
   };
 }

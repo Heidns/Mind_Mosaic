@@ -10,6 +10,7 @@ vi.mock('../services/tasks', () => ({
   updateTask: vi.fn(async () => {}),
   deleteTask: vi.fn(async () => {}),
   deleteTasks: vi.fn(async () => {}),
+  restoreTasks: vi.fn(async () => {}),
   addFocusTime: vi.fn(async () => {}),
   makeTask: ({ text, tag = 'none', priority = 'medium' }) => ({
     id: 1234,
@@ -181,5 +182,36 @@ describe('subscription lifecycle', () => {
   it('does not subscribe when signed out', () => {
     renderHook(() => useTasks(null));
     expect(taskService.subscribeToTasks).not.toHaveBeenCalled();
+  });
+});
+
+describe('undoing a delete', () => {
+  it('puts a guest task back under the same id, on screen and in storage', async () => {
+    const { result } = renderHook(() => useTasks(guest));
+    await act(async () => {
+      await result.current.actions.add({ text: 'Keep me', tag: 'none', priority: 'low' });
+    });
+    const [task] = result.current.tasks;
+
+    await act(async () => {
+      await result.current.actions.remove(task);
+    });
+    expect(loadGuestTasks()).toHaveLength(0);
+
+    await act(async () => {
+      await result.current.actions.restore([task]);
+      await result.current.actions.restore([task]); // twice must not duplicate
+    });
+    expect(result.current.tasks).toEqual([task]);
+    expect(loadGuestTasks()).toEqual([task]);
+  });
+
+  it('restores signed-in tasks through Firestore', async () => {
+    const { result } = renderHook(() => useTasks(signedIn));
+    const task = { docId: 'abc123', text: 'Write the report', done: true };
+    await act(async () => {
+      await result.current.actions.restore([task]);
+    });
+    expect(taskService.restoreTasks).toHaveBeenCalledWith('user-1', [task]);
   });
 });
