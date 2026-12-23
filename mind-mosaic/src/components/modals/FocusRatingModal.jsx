@@ -1,6 +1,7 @@
 import { Modal } from './Modal';
 import { useTheme } from '../../context/ThemeContext';
 import { HighFocusIcon, LowFocusIcon } from '../Icons';
+import { getSubjectHex } from '../../utils/colors';
 import { formatDuration } from '../../utils/formatTime';
 
 /**
@@ -18,15 +19,20 @@ export function FocusRatingModal({ session, onRate }) {
   return (
     <Modal
       title="Rate your session"
-      description={`How was your focus during "${session?.name || 'this session'}"? (${formatDuration(session?.duration)})`}
+      description={`How was your focus during “${session?.name || 'this session'}”? (${formatDuration(session?.duration)})`}
       dismissible={false}
       onClose={() => {}}
     >
+      <div
+        aria-hidden="true"
+        className="mosaic-tile mb-5 h-20 rounded-md"
+        style={{ backgroundColor: getSubjectHex(session?.subject || 'General') }}
+      />
       <div className="flex gap-3">
         <button
           type="button"
           onClick={() => onRate('high')}
-          className={`${buttonBase} bg-emerald-600 hover:bg-emerald-700 focus:ring-emerald-400`}
+          className={`${buttonBase} bg-emerald-700 hover:bg-emerald-800 focus:ring-emerald-400`}
         >
           <HighFocusIcon />
           High Focus
@@ -34,7 +40,7 @@ export function FocusRatingModal({ session, onRate }) {
         <button
           type="button"
           onClick={() => onRate('low')}
-          className={`${buttonBase} bg-amber-600 hover:bg-amber-700 focus:ring-amber-400`}
+          className={`${buttonBase} bg-amber-700 hover:bg-amber-800 focus:ring-amber-400`}
         >
           <LowFocusIcon />
           Low Focus

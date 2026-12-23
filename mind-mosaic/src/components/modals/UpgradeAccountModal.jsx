@@ -92,7 +92,7 @@ export function UpgradeAccountModal({ onUpgrade, onClose, sessionCount }) {
         </div>
 
         {error && (
-          <p role="alert" className="text-center text-sm text-red-400">
+          <p role="alert" className={`text-center text-sm ${theme.danger}`}>
             {error}
           </p>
         )}

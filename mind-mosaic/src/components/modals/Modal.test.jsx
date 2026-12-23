@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Modal } from './Modal';
+import { getTheme } from '../../theme/themes';
 import { ThemeProvider } from '../../context/ThemeContext';
 
 function renderModal(props = {}) {
@@ -41,6 +42,35 @@ describe('Modal accessibility', () => {
   it('moves focus into the dialog on open', () => {
     renderModal();
     expect(screen.getByRole('button', { name: 'First' })).toHaveFocus();
+  });
+
+  it('leaves focus alone when the parent re-renders with a new onClose', () => {
+    // The app re-renders on every timer tick with inline callbacks. This used to send focus back
+    // to the first field each second, so a password could land in the email box.
+    const ui = (onClose) => (
+      <ThemeProvider themeId="theme-slate">
+        <Modal title="Test dialog" onClose={onClose}>
+          <input aria-label="Email" />
+          <input aria-label="Password" />
+        </Modal>
+      </ThemeProvider>
+    );
+    const { rerender } = render(ui(() => {}));
+    screen.getByLabelText('Password').focus();
+
+    rerender(ui(() => {}));
+    expect(screen.getByLabelText('Password')).toHaveFocus();
+  });
+
+  it('uses the latest onClose', async () => {
+    const [first, second] = [vi.fn(), vi.fn()];
+    const ui = (onClose) => <Modal title="Test dialog" onClose={onClose} />;
+    const { rerender } = render(ui(first));
+    rerender(ui(second));
+
+    await userEvent.keyboard('{Escape}');
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
   });
 
   it('closes on Escape', async () => {
@@ -148,6 +178,6 @@ describe('Modal theming', () => {
         </Modal>
       </ThemeProvider>
     );
-    expect(screen.getByRole('dialog').className).toContain('bg-slate-800');
+    expect(screen.getByRole('dialog').className).toContain(getTheme('theme-slate').surfaceSolid);
   });
 });
