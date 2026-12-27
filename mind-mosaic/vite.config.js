@@ -30,6 +30,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Only link-preview crawlers need this image, so visitors shouldn't download it.
+        globIgnores: ['**/node_modules/**/*', 'og.png'],
         // Firestore and Google APIs must always hit the network — never cache them.
         navigateFallbackDenylist: [/^\/__/],
       },
